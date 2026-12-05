@@ -4,8 +4,9 @@
 
 ![主界面 · 文献库管理（语义查重 / 版本管理 / 细粒度解析）](资料/截图/p0.png)
 
-**在线演示**：**https://ai4s-research-agent.app.workbuddy.host/**
-- 系统为**开放式访问，无需注册登录**（代码中无任何登录鉴权逻辑）；该地址已部署，WebSocket 跨源与冷启动两项线上访问问题已定位并修复，**重部署后需复验打开效果**。
+**在线演示**：**https://ai4s-research-agent.app.workbuddy.host/?sharecode=ONLHZKANW7**
+- ⚠️ **请整串复制这个地址**：链接尾部的 `?sharecode=...` 是访问凭据，去掉它会被平台拦成 403「链接不完整」页（实测）。
+- 系统为**开放式访问，无需注册登录**（代码中无任何登录鉴权逻辑）；2026-12-05 重新发布后已复验：首屏 7/7 导航可用、`一键加载演示数据` 正常装入 6 篇、页面零报错（见 `资料/线上验收报告.md` 附录 A）。
 - **无需自备 API Key**：打开后点侧边栏 `一键加载演示数据（6 篇）`，即可体验文献解析 / 语义去重 / 版本管理 / 引用图谱等全部离线链路。
 - 若想体验问答、翻译、写作等 LLM 功能，可在侧边栏「接入方式 → 🏢 预设平台」自选平台并填入自己的 Key（仅存于会话内存，不落盘、不回传）。
 - ⚠️ 该地址由应用发布服务托管，**未注入 API Key，默认即为离线演示态**；线上部署已将 embedding 模型随包预置（chroma 的跳过判据是 6 个文件齐全），正常情况下不发生下载。**本地自行运行**时若未预置模型，首次点「加载演示数据」会尝试从模型源站下载（该源站境内网络可能传输挂死；代码层已改为后台预热 + 有界等待 + 人话降级，不会堵死首帧）。如需 streamlit.io 官方域名，可按 `资料/部署操作手册.md` 五步另行部署。
@@ -53,7 +54,7 @@ docker compose logs -f ai4s-agent      # 等到出现 "You can now view your Str
 
 ### 路径三：在线访问（评审专用，无需安装）
 
-- **主用地址**：**https://ai4s-research-agent.app.workbuddy.host/**（已部署，开放式访问；WebSocket 跨源与冷启动两项线上访问问题已修复，重部署后需复验）
+- **主用地址**：**https://ai4s-research-agent.app.workbuddy.host/?sharecode=ONLHZKANW7**（2026-12-05 重新发布并复验通过；**地址须含 `?sharecode=...`，去掉即 403**）
 - 备用地址（streamlit.io 官方域名）：按 `资料/部署操作手册.md` 五步部署后填入
 - **无需注册登录，无需自备 API Key**：复验通过后正常访问；点侧边栏 `一键加载演示数据` 即可体验离线全链路。
 
@@ -366,7 +367,7 @@ ai_research_agent/
 | **指导教师** | 以报名系统填报为准（无则记为「无指导教师」） |
 | **作品名称** | MoreHand —— 意图驱动 · 抗幻觉 · 全流程科研助手 |
 | **代码仓库** | `https://github.com/Through1n/ai_research_agent`（Public，已推送） |
-| **在线演示地址** | **https://ai4s-research-agent.app.workbuddy.host/**（已部署，开放式访问，无需登录与 Key；见上方「路径三：在线访问」） |
+| **在线演示地址** | **https://ai4s-research-agent.app.workbuddy.host/?sharecode=ONLHZKANW7**（已部署，开放式访问，无需登录与 Key；见上方「路径三：在线访问」） |
 
 **个人独立完成的七大模块与代码定位**
 
