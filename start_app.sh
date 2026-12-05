@@ -102,7 +102,34 @@ fi
 # 预热脚本本身幂等：模型已就绪时秒退（Docker 镜像构建期已烤过的场景零成本）；
 # 未就绪时先做 ~8s 的 S3 连通性预检，预检不过直接跳过下载（最坏只损失 ~8s），
 # 绝不会把启动壳拖死在下载上。
-PYW="$(command -v python3 2>/dev/null || command -v python 2>/dev/null || true)"
+#
+# ⚠️ 2026-12-05 改：**优先工程约定的 ai_research 环境**，不再裸按名字取 python3。
+#    实测故障：本机 PATH 上的 `python3` / `streamlit` 都是 base anaconda（无工程依赖），
+#    于是预热报 "No module named 'chromadb'"，而 `exec streamlit` 更是直接跑错解释器 ——
+#    不手动前置 PATH 就起不来。判据不看名字、不看 PATH，只看**能不能 import chromadb**：
+#      ① 显式覆盖 AI4S_PYTHON；② conda 约定路径（Linux/macOS 的 bin/、Windows 的 python.exe，
+#        用 $HOME 拼而不写死用户名）；③ 才轮到 PATH 上的 python3/python。
+#    都失败时退回第一个存在的解释器（预热尽力而为，绝不阻断启动）。
+#    沙箱里 ①② 都不存在 → 自动回落 ③，与原行为等价。
+PYW=""
+_PYW_FALLBACK=""
+for _c in "${AI4S_PYTHON:-}" \
+          "$HOME/anaconda3/envs/ai_research/bin/python" \
+          "$HOME/miniconda3/envs/ai_research/bin/python" \
+          "$HOME/anaconda3/envs/ai_research/python.exe" \
+          "$HOME/miniconda3/envs/ai_research/python.exe" \
+          "$(command -v python3 2>/dev/null || true)" \
+          "$(command -v python 2>/dev/null || true)"; do
+    [ -n "$_c" ] && [ -x "$_c" ] || continue
+    if "$_c" -c "import chromadb" >/dev/null 2>&1; then
+        PYW="$_c"
+        break
+    fi
+    [ -n "$_PYW_FALLBACK" ] || _PYW_FALLBACK="$_c"
+done
+[ -n "$PYW" ] || PYW="$_PYW_FALLBACK"
+echo "[start] 预热/运行解释器：${PYW:-未找到}"
+
 if [ -n "$PYW" ] && [ -f "scripts/_prewarm.py" ]; then
     "$PYW" scripts/_prewarm.py \
         || echo "[start] ⚠️ 预热未完全成功（不阻断启动：应用后台会继续加载，向量功能可能变慢）"
@@ -126,7 +153,9 @@ mkdir -p logs 2>/dev/null || true
 } >> logs/start.log 2>/dev/null || true
 
 echo "[start] binding 0.0.0.0:${PORT}"
-exec streamlit run app.py \
+# 用上面探测到的同一个解释器起 streamlit（`-m streamlit`），而不是按名字 `streamlit`：
+# 本机 PATH 上的 streamlit 属于 base 环境，按名字调用会跑错解释器 → 启动即 ModuleNotFoundError。
+set -- run app.py \
     --server.port="${PORT}" \
     --server.address=0.0.0.0 \
     --server.headless=true \
@@ -134,3 +163,8 @@ exec streamlit run app.py \
     --server.enableStaticServing=true \
     --server.maxUploadSize=100 \
     --browser.gatherUsageStats=false
+if [ -n "$PYW" ]; then
+    exec "$PYW" -m streamlit "$@"
+else
+    exec streamlit "$@"    # 连 python 都找不到时，交给 PATH 上的 streamlit 兜底
+fi
