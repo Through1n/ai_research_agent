@@ -163,8 +163,10 @@ set -- run app.py \
     --server.enableStaticServing=true \
     --server.maxUploadSize=100 \
     --browser.gatherUsageStats=false
-if [ -n "$PYW" ]; then
+if [ -n "$PYW" ] && "$PYW" -c "import streamlit" >/dev/null 2>&1; then
     exec "$PYW" -m streamlit "$@"
 else
-    exec streamlit "$@"    # 连 python 都找不到时，交给 PATH 上的 streamlit 兜底
+    # 兜底有两种：连 python 都找不到；或找到的 python 里没装 streamlit。
+    # 两种都交给 PATH 上的 streamlit CLI —— 它是 pip 装出来的，指向能跑的那个环境。
+    exec streamlit "$@"
 fi
