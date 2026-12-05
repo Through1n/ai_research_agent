@@ -1384,3 +1384,24 @@ def _guess_arxiv(filename):
 def _guess_version(filename):
     m = re.search(r"(v\d+)", filename)
     return m.group(1) if m else ""
+
+
+# 新增符号一律追加在文件末尾：上方既有函数行号不变，资料/technical_doc.md 的
+# `library.py:N` 行号引用零漂移（本项目长期约定，见各模块末尾同款注释）。
+
+def version_direction(ctx, dup_name, new_version):
+    """给 UI 用：判断「当前上传版本」相对「库中已有版本」是新还是旧。
+
+    返回 (是否可比, 上传版本是否更新)。可比=False 表示版本号缺失/相同，
+    调用方应按"方向未知"处理（不要做任何"建议保留新版"的断言）。
+
+    为什么单独开这个口子：查重命中后 UI 需要一个方向来判断按钮该怎么写。
+    实测 2026-12-05——上传 1706.03762v1.pdf（库中已是 v7）时，按钮写死
+    「覆盖旧版（保留新版）」，用户按字面点下去会把**较新的 v7 覆盖成较旧的 v1**，
+    与按钮承诺完全相反。方向必须由版本号实算，不能写死文案。
+    """
+    if not dup_name:
+        return (False, False)  # 没有同名文献 ⇒ 谈不上方向，别让调用方拿到"可比"
+    old = ctx.papers.get(dup_name) or {}
+    old_version = old.get("version") or _guess_version(dup_name)
+    return _version_relation(new_version, old_version)

@@ -817,8 +817,23 @@ def render(ctx):
                            f"内容相似度 {float(pend.get('dup_sim') or 0):.1%}。请选择版本决策：")
                 if pend.get("dup_evidence"):
                     st.caption(f"判定依据：{pend['dup_evidence']}（基于正文内容指纹，非文件名）")
+                # 版本方向建议：services/library.py 的 duplicate_advice() 一直在算这句话
+                # （"库中已有较新版本《…》（v7），建议保留库中较新版本"），但历史上 UI
+                # 从不读取，赛题 3.1 的"智能提示已存在更新版本"因此等于没实现。
+                if pend.get("dup_advice"):
+                    st.caption(f"💡 {pend['dup_advice']}")
+                # 覆盖方向实算：上传的是旧版时，按钮绝不能写"保留新版"（否则按字面点下去
+                # 是用旧版覆盖新版）。版本号缺失时按"方向未知"给中性文案。
+                _cmp, _upload_newer = library.version_direction(
+                    ctx, pend.get("dup_name") or "", pend.get("version") or "")
+                if _cmp and not _upload_newer:
+                    _overwrite_label = "♻️ 仍要覆盖为旧版"
+                elif _cmp and _upload_newer:
+                    _overwrite_label = "♻️ 覆盖旧版（换成新版）"
+                else:
+                    _overwrite_label = "♻️ 覆盖库中同篇文献"
                 c1, c2, c3 = st.columns([1, 1, 1])
-                if c1.button("♻️ 覆盖旧版（保留新版）"):
+                if c1.button(_overwrite_label):
                     try:
                         p = library.commit(ctx, pend, replace=pend.get("dup_name"))
                         # 写入 flash 而非 st.success：下方紧跟 st.rerun()，直接渲染会被吞掉

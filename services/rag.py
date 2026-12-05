@@ -891,6 +891,21 @@ def answer(ctx, question, use_rerank=False, history=None, source_filter=None,
     # 越界角标已被 sanitize_citations 确定性修复（重定位/重编号/标注），
     # 对应的过期 range 报错从 issues 中移除，保留"引用整理"记录说明做过什么。
     issues = [i for i in issues if "超出有效来源范围" not in i]
+    # 净化会**删除/重编号**角标 ⇒ 净化前算出的「可疑引用【n】」结论已经过期，
+    # 必须按最终文本重算。实测 2026-12-05：答案只剩【1】、来源只剩 1 条，
+    # 页面却仍告警"可疑引用【5】"——那个 5 是被 sanitize 删掉的，用户无从核对，
+    # 等于把抗幻觉信号变成噪声。只重算"可疑引用"这一类，不引入其它自检项。
+    issues = [i for i in issues if not str(i).startswith("可疑引用")]
+    try:
+        if compare_papers:
+            _recheck = validate_grouped_citations(text, index)
+        else:
+            _recheck = validate_citations(
+                text, len(sources),
+                source_texts=[c.get("text", "") for c in sources])
+        issues.extend([i for i in _recheck if str(i).startswith("可疑引用")])
+    except Exception:                                   # 复算本身绝不阻断主流程
+        pass
     # 用户在问题里自己给出的数字（如"2031 年"）不属于模型编造，不应计入 unverified，
     # 否则拒答场景会出现"核验说明…2031"这类把提问者自身用词标为未验证的噪声。
     if unverified and question:
