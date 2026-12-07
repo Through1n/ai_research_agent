@@ -405,6 +405,7 @@ def sanitize_citations(answer, n_sources, source_texts=None):
             continue
         body = CITATION_RE.sub(" ", sent)
         pieces, last = [], 0
+        sent_unverified = False   # 同一句多个越界角标时，只插一次「未验证」标记，避免连写
         for m in marks:
             n = int(m.group(1) or m.group(2))
             pieces.append(sent[last:m.start()])
@@ -417,8 +418,14 @@ def sanitize_citations(answer, n_sources, source_texts=None):
                     pieces.append(f"【{rec}】" if style == "【】" else f"[{rec}]")
                     notes.append(f"引用整理：角标【{n}】超出来源范围(1~{n_sources})，"
                                  f"已按内容重定位到来源【{rec}】")
+                elif sent_unverified:
+                    # 本句已有「未验证」标记：不再重复插标记（避免「…（未在来源中验证）（未在来源中验证）」连写），
+                    # 但 notes 仍逐条记录，用户可从折叠区核对每个被标出的角标。
+                    notes.append(f"引用整理：角标【{n}】超出来源范围(1~{n_sources})，"
+                                 f"且该句无法在来源中验证")
                 else:
                     pieces.append(UNVERIFIED_MARK)
+                    sent_unverified = True
                     notes.append(f"引用整理：角标【{n}】超出来源范围(1~{n_sources})，"
                                  f"且该句无法在来源中验证，已标注「{UNVERIFIED_MARK}」")
             last = m.end()

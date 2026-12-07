@@ -386,21 +386,10 @@ def _brand_badge_block() -> None:
             + _img_html
             + '<div class="ai-brand-name">%s</div>' % _e(BRAND)
             + '<div class="ai-brand-tagline">%s</div>' % _e(BRAND_TAGLINE)
-            + '<div class="ai-brand-badge-cap">构成</div>'
-            + '<div class="ai-muted">圆角方形（squircle）底 + 品牌蓝渐变；'
-              '中央一只抽象的向上手掌，五根手指是圆头白线，指节处为浅色节点'
-              '——手掌即 MoreHand 的 Hand，也是 AI agent 的神经网络（节点＝能力，'
-              '连线＝编排）；右上角四角星 spark 表示智能生成。</div>'
-            + '<div class="ai-brand-badge-cap">用色</div>'
-            + '<div class="ai-muted">只取品牌强调色系 #2F7CC9 → #174E8E 与'
-              '白 / 浅蓝白 #D6E6FA，不引入第三色相（与 ui/design.py 同源）。</div>'
-            + '<div class="ai-brand-badge-cap">光学尺寸</div>'
-            + '<div class="ai-muted">≥64px 细模（掌缘弧 + 关节节点 + spark）；'
-              '32–63px 中模（去关节节点）；&lt;32px 剪影模（只留五根加粗圆头线）'
-              '——16px 下任何内部细节都会糊成一团，宁可只要一只手。</div>'
-            + '<div class="ai-brand-badge-cap">规格</div>'
-            + '<div class="ai-muted">品牌资源/icon.ico 含 16/24/32/48/64/128/256 '
-              '七档；logo.png 1024&sup2;、icon.png 256&sup2;；矢量源 品牌资源/logo.svg。</div>'
+            # 科研用户不关心构成/用色/光学尺寸/规格这类设计规范（评测 P2-2），
+            # 收敛成一句话；完整规范已收在 资料/brand_logo_design.md（下方 caption 已指向）。
+            + '<div class="ai-muted">品牌蓝渐变 + 抽象向上手掌（MoreHand 的 Hand，'
+              '也是 AI agent 的神经网络），右上角四角星表智能生成。</div>'
             + '</div>',
             unsafe_allow_html=True)
         st.caption("完整设计规范与实现方案见 资料/brand_logo_design.md")
@@ -559,10 +548,11 @@ def render(ctx):
                 with status:
                     for fn, info in items:
                         try:
+                            # 补拷必须放在 if 外面：线上「演示数据早已加载」时 fn 已在
+                            # ctx.files，若放里面会走短路、PDF 永远补不进来（评测 P0-3 复现）。
+                            # _stage_demo_pdf 幂等（目标存在即跳过），重复点也无害。
+                            library._stage_demo_pdf(fn)
                             if fn not in ctx.files:
-                                # 演示语料若带同名真实 PDF，先拷进 PDF_DIR，使版式阅读/翻译
-                                # 在线也能打开双栏渲染与划词翻译（评测 P0-3，见 library._stage_demo_pdf）。
-                                library._stage_demo_pdf(fn)
                                 library.add_text_corpus(ctx, fn, info.get("text", ""), info)
                             done += 1
                             st.caption(f"✅ {fn}")
@@ -576,8 +566,8 @@ def render(ctx):
                 with st.spinner(step_text("📥 正在加载演示数据", 0, len(items))):
                     for fn, info in items:
                         try:
+                            library._stage_demo_pdf(fn)
                             if fn not in ctx.files:
-                                library._stage_demo_pdf(fn)
                                 library.add_text_corpus(ctx, fn, info.get("text", ""), info)
                             done += 1
                         except Exception as e:
