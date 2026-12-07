@@ -16,7 +16,7 @@ import time
 import streamlit as st
 
 from core import agent
-from core.guardrails import CITATION_RE
+from core.guardrails import CITATION_RE, sanitize_citations
 from services import tasks as task_center
 from ui.common import (render_trace, page_header, ensure_state, friendly_error, empty_state,
                        empty_state_card, llm_guard, long_block, step_text, source_card,
@@ -394,8 +394,14 @@ def render(ctx):
                 # 离线占位不能顶着「✅ 已完成」出现（Round 12 ②残留，与 page_qa 同一套判定）
                 _ans = finals[-1].get("content", "")
                 _srcs = _collect_sources(tr) if tr else []
-                _cit_issues = _citation_issues(_ans, _srcs) if (not is_llm_degraded(_ans)) else []
-                if is_llm_degraded(_ans):
+                # 引用净化（对齐 QA 页）：把【n1】【n2】这类占位、越界【7】【8】重定位/重编号，
+                # 使展示角标与「📚 答案来源」一一对应，而不是把脏引用原样漏给用户。
+                # _citation_issues 保留作兜底（净化后理论上不再越界，但多一层不亏）。
+                _clean_ans, _cited_idx, _clean_notes = sanitize_citations(
+                    _ans, len(_srcs),
+                    source_texts=[s.get("snippet") or s.get("text") or "" for s in _srcs])
+                _cit_issues = _citation_issues(_clean_ans, _srcs) if (not is_llm_degraded(_clean_ans)) else []
+                if is_llm_degraded(_clean_ans):
                     llm_degraded_banner()
                 elif _cit_issues:
                     # 引用抽检不通过：不给「✅ 已完成」的干净背书，改为明示「存在未经核对的结论」。
@@ -403,7 +409,11 @@ def render(ctx):
                                + "\n".join(f"- {x}" for x in _cit_issues))
                 else:
                     st.success("✅ 已完成" + (f" · 📚 {n_src} 条来源" if n_src else ""))
-                long_block(_ans, title="最终答案全文", limit=200)
+                long_block(_clean_ans, title="最终答案全文", limit=200)
+                if _clean_notes:
+                    with st.expander(f"🔧 引用整理（{len(_clean_notes)} 处）", expanded=False):
+                        for note in _clean_notes:
+                            st.caption("· " + note)
                 if n_src:
                     _render_sources(tr)
             else:
