@@ -488,7 +488,7 @@ flowchart TD
 
 ### 防线一：拒答闸门（检索侧）
 
-`services/rag.py:833-836`：top chunk 合成相关度（0.5×向量余弦各变体最大值 + 0.5×BM25 归一，`services/rag.py:435 score_sources`）低于 `services/rag.py:46 RELEVANCE_FLOOR = 0.35` 时**直接拒答、0 次 LLM 调用**，经 `services/rag.py:779 _refuse` 回传候选片段供人工核对。
+`services/rag.py:837-852`：top chunk 合成相关度（0.5×向量余弦各变体最大值 + 0.5×BM25 归一，`services/rag.py:435 score_sources`）低于 `services/rag.py:46 RELEVANCE_FLOOR = 0.35` 时**直接拒答、0 次 LLM 调用**，经 `services/rag.py:779 _refuse` 回传候选片段供人工核对。
 
 实测：无关问题（量子纠缠查询）`top_score=0.1820 → 拒答，LLM 调用次数=0`；相关问题 `0.7422 → 放行`。拒答文案为固定诚实话术："未在文献库中找到可靠依据，为避免幻觉我不作答。"（`core/guardrails.py:44 REFUSAL_TEXT`）；`0.1820`/`0.7422` 见评审沙箱 `top_score@资料/复盘/round2_judgeA_compliance.md:224`、`:226`）
 
@@ -508,7 +508,7 @@ flowchart TD
 
 ### 防线三：修复环（自动改写，上限 1 次）
 
-`answer@services/rag.py:785` 内的修复环（上限 `MAX_REPAIR@services/rag.py:47` = 1 次）：校验失败时，把原答案 + 修正指令（"确保每条事实都带有效角标且角标指向的资料确实包含该事实；删除资料中没有依据的内容"）追加进对话，以 `temperature=0.0` 重生成一次（重生成调用点 `services/rag.py:870`），再校验；`MAX_REPAIR=1` 保证不死循环、可控成本（实测一次完整修复共 2 次 LLM 调用）。修复后仍有问题则以醒目 warning 逐条展示，**宁可明示也不静默**。
+`answer@services/rag.py:789` 内的修复环（上限 `MAX_REPAIR@services/rag.py:47` = 1 次）：校验失败时，把原答案 + 修正指令（"确保每条事实都带有效角标且角标指向的资料确实包含该事实；删除资料中没有依据的内容"）追加进对话，以 `temperature=0.0` 重生成一次（重生成调用点 `services/rag.py:885`），再校验；`MAX_REPAIR=1` 保证不死循环、可控成本（实测一次完整修复共 2 次 LLM 调用）。修复后仍有问题则以醒目 warning 逐条展示，**宁可明示也不静默**。
 
 ### 防线四：References 白名单（写作侧）
 

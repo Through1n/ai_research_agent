@@ -776,9 +776,13 @@ def _library_hint(ctx):
     return ""
 
 
-def _refuse(reason, sources=None, debug=None):
+def _refuse(reason, sources=None, debug=None, kind="relevance"):
+    """拒答不是「校验失败」而是「正确的自保护」，故 issues 留空、另设 refused_kind，
+    供 UI 走中性提示而非红色告警（见 ui/page_qa.py 的 refused 分支）。
+    kind: "relevance"（相关度不足）/ "empty"（无候选/无 Key）/ "coverage"（库内容极少）。"""
     return {"answer": f"{REFUSAL_TEXT}（{reason}）", "sources": list(sources or [])[:3],
-            "issues": [f"拒答闸门：{reason}"], "debug": debug or {}, "refused": True,
+            "issues": [], "debug": debug or {}, "refused": True,
+            "refused_kind": kind,
             "top_score": (debug or {}).get("top_score", 0.0), "unverified": []}
 
 
@@ -805,14 +809,14 @@ def answer(ctx, question, use_rerank=False, history=None, source_filter=None,
         return {"answer": "请输入有效问题。", "sources": [], "issues": ["空问题"],
                 "debug": {}, "refused": True, "top_score": 0.0, "unverified": []}
     if not getattr(getattr(ctx, "llm", None), "available", False):
-        return _refuse("未配置大模型 API Key，无法生成答案，请在左侧填入 Key")
+        return _refuse("未配置大模型 API Key，无法生成答案，请在左侧填入 Key", kind="empty")
 
     if compare_papers:
         groups, debug = retrieve_per_paper(ctx, question, list(compare_papers),
                                            per_paper=per_paper, use_rerank=use_rerank)
         flat = [c for _, cs in groups for c in cs]
         if not flat:
-            return _refuse("所选论文未检索到任何片段" + _library_hint(ctx), [], debug)
+            return _refuse("所选论文未检索到任何片段" + _library_hint(ctx), [], debug, kind="empty")
         context, index = build_grouped_context(groups)
         sources, top = flat, debug["top_score"]
         msgs = compare_messages(question, context, [n for n, _ in groups])
@@ -822,7 +826,7 @@ def answer(ctx, question, use_rerank=False, history=None, source_filter=None,
         sources, debug = retrieve(ctx, question, use_rerank=use_rerank,
                                   source_filter=source_filter, progress=progress)
         if not sources:
-            return _refuse("未检索到任何相关片段" + _library_hint(ctx), [], debug)
+            return _refuse("未检索到任何相关片段" + _library_hint(ctx), [], debug, kind="empty")
         top = max((c.get("score", 0.0) for c in sources), default=0.0)
         context = build_context(sources, ctx)
         msgs = qa_messages(question, context)
@@ -833,8 +837,19 @@ def answer(ctx, question, use_rerank=False, history=None, source_filter=None,
     # 拒答闸门：top 不足 或（top 过线但池整体无关）直拒，避免 LLM 自由发挥
     _g = grade_retrieval(question, [c.get("text", "") for c in sources], [c.get("id") for c in sources])[1]
     if top < RELEVANCE_FLOOR or (top >= RELEVANCE_FLOOR and _g < ADAPTIVE_MEAN_FLOOR and top < STRONG_HIT):
-        return _refuse(f"最高相关度 {top:.2f} 低于阈值 {RELEVANCE_FLOOR}，共 {len(sources)} 个候选片段"
-                       + _library_hint(ctx), sources, debug)
+        # 两种拒答原因要分开措辞（评测 2026-12-07 抓到一处自相矛盾）：
+        #  ① top < 阈值：单条最相关也不够 → 「最高相关度 0.xx 低于阈值 0.35」
+        #  ② top 过线但**池整体**相关度均值过低（单一来源凑数、其余无关）→
+        #     绝不能再写「最高相关度低于阈值」，否则出现「0.54 低于 0.35」这种反逻辑。
+        #     应如实说「最高片段虽达 0.54，但候选池整体相关度均值仅 0.xx，不足以支撑可靠回答」。
+        if top < RELEVANCE_FLOOR:
+            reason = (f"最高相关度 {top:.2f} 低于阈值 {RELEVANCE_FLOOR}，"
+                      f"共 {len(sources)} 个候选片段" + _library_hint(ctx))
+        else:
+            reason = (f"最高相关片段达 {top:.2f}，但候选池整体相关度均值仅 {_g:.2f}"
+                      f"（阈值 {ADAPTIVE_MEAN_FLOOR}），共 {len(sources)} 个候选片段，"
+                      f"不足以支撑可靠回答" + _library_hint(ctx))
+        return _refuse(reason, sources, debug, kind="relevance")
 
     _say("③ 生成答案并校验引用…")
     # 话术 7：on_token 提供时走流式（用户逐字看到内容），但完整文本仍要过下面的

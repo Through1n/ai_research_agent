@@ -505,7 +505,9 @@ def render(ctx):
         _ans = str(run.get("a", "") or "")
         _degraded = (not run.get("refused")) and is_llm_degraded(_ans)
         if run.get("refused"):
-            st.warning("🛑 " + _ans)
+            # 拒答是**正确的自保护行为**，不是校验失败，也不该被算进「幻觉防护校验未通过」。
+            # 用中性 info 而非 warning：既让用户看清「为什么没答」，又不会把正确行为渲染成红色故障。
+            st.info("🛡️ " + _ans)
         else:
             # 答案区：轻分隔 + 内联【n】引用保持可点跳转（答案优先于证据，视觉分层）
             st.markdown('<div class="qa-answer-start"></div>', unsafe_allow_html=True)
@@ -517,7 +519,7 @@ def render(ctx):
             st.warning("⚠️ 幻觉防护校验未完全通过：\n" + "\n".join(f"- {x}" for x in run["issues"]))
         elif _degraded:
             st.caption("⚠️ 离线降级结果未做引用校验（没有真实模型输出可供校验）。")
-        else:
+        elif not run.get("refused"):
             st.success("✅ 引用校验通过：角标均在有效来源范围内，且与来源文本存在实质词汇重叠")
         if run.get("unverified"):
             st.warning("⚠️ 以下内容未在来源文本中找到对应依据（已自动标注，请谨慎对待）：\n"

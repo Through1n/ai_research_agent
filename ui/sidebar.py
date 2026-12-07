@@ -560,6 +560,9 @@ def render(ctx):
                     for fn, info in items:
                         try:
                             if fn not in ctx.files:
+                                # 演示语料若带同名真实 PDF，先拷进 PDF_DIR，使版式阅读/翻译
+                                # 在线也能打开双栏渲染与划词翻译（评测 P0-3，见 library._stage_demo_pdf）。
+                                library._stage_demo_pdf(fn)
                                 library.add_text_corpus(ctx, fn, info.get("text", ""), info)
                             done += 1
                             st.caption(f"✅ {fn}")
@@ -574,6 +577,7 @@ def render(ctx):
                     for fn, info in items:
                         try:
                             if fn not in ctx.files:
+                                library._stage_demo_pdf(fn)
                                 library.add_text_corpus(ctx, fn, info.get("text", ""), info)
                             done += 1
                         except Exception as e:

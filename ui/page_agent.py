@@ -16,6 +16,7 @@ import time
 import streamlit as st
 
 from core import agent
+from core.guardrails import CITATION_RE
 from services import tasks as task_center
 from ui.common import (render_trace, page_header, ensure_state, friendly_error, empty_state,
                        empty_state_card, llm_guard, long_block, step_text, source_card,
@@ -255,6 +256,28 @@ def _render_sources(trace):
             st.caption(f"📄 {_e(s['ref'])}｜{_e(s['snippet'][:120])}")
 
 
+def _citation_issues(final_text, sources):
+    """Agent 最终答案的引用**范围**抽检（确定性，仅做可靠的那一类）。
+
+    评测 2026-12-07 P0-1 指出两点：①角标【7】【9】却只有 2 条来源，无从核对；
+    ②「BERT 解码器存在」这类语义级幻觉。其中 ① 是可确定判定的（角标越界），
+    ② 是模型把不存在的事实写进答案，词汇重叠比对**既抓不住它、又会对中文答案
+    大量误报**（core/guardrails 的 _anchor_tokens 只取英文硬词，中文句常被误判，
+    见其「诚实边界」注释）——故这里只做 ①，不做内容一致性抽检，避免把正确答案
+    误标成「可疑结论」反而更伤可信度。
+
+    返回人话告警列表；空列表 = 通过。绝不阻断展示，只降级可信度呈现。
+    """
+    n = len(sources)
+    nums = set()
+    for m in CITATION_RE.finditer(final_text or ""):
+        nums.add(int(m.group(1) or m.group(2)))
+    out_of_range = sorted(x for x in nums if x < 1 or x > n)
+    if out_of_range:
+        return [f"引用角标 {out_of_range} 无对应来源（页面仅收集到 {n} 条），该部分结论无从核对"]
+    return []
+
+
 def _agent_worker(ctx, goal, progress):
     """后台线程内执行 Agent 任务；只允许写 progress 回调，禁止任何 st.* 调用。"""
     step = {"n": 0}
@@ -313,7 +336,7 @@ def render(ctx):
                    "建议先点左侧「一键加载演示数据（6 篇）」再试。")
 
     # --- 示例任务：紧凑卡片（图标 + 短标题 + 一行灰字描述），点击即提交后台执行 ---
-    st.markdown("**💡 试试这些示例任务**（点击即后台运行，约 10–30 秒返回带引用答案）")
+    st.markdown("**💡 试试这些示例任务**（点击即后台运行，约 1–2 分钟返回带引用答案）")
     cols = st.columns(SUGGEST_COLS)
     for i, s in enumerate(SUGGEST):
         try:
@@ -349,7 +372,7 @@ def render(ctx):
         empty_state_card(
             "还没有执行记录",
             desc="提交任务后，带【n】引用的答案、思考过程与执行轨迹会出现在这里，可随时回看。",
-            actions=["点上方任意示例任务卡片，一键后台运行（约 10–30 秒返回）",
+            actions=["点上方任意示例任务卡片，一键后台运行（约 1–2 分钟返回）",
                      "或在下方输入框描述你的科研任务，点「🚀 执行」提交到后台",
                      "实时进度见左侧「任务中心」，运行中可随时切换其他页面"],
             icon="🧭",
@@ -370,8 +393,14 @@ def render(ctx):
             if finals:
                 # 离线占位不能顶着「✅ 已完成」出现（Round 12 ②残留，与 page_qa 同一套判定）
                 _ans = finals[-1].get("content", "")
+                _srcs = _collect_sources(tr) if tr else []
+                _cit_issues = _citation_issues(_ans, _srcs) if (not is_llm_degraded(_ans)) else []
                 if is_llm_degraded(_ans):
                     llm_degraded_banner()
+                elif _cit_issues:
+                    # 引用抽检不通过：不给「✅ 已完成」的干净背书，改为明示「存在未经核对的结论」。
+                    st.warning("⚠️ 引用一致性抽检发现可疑结论：\n"
+                               + "\n".join(f"- {x}" for x in _cit_issues))
                 else:
                     st.success("✅ 已完成" + (f" · 📚 {n_src} 条来源" if n_src else ""))
                 long_block(_ans, title="最终答案全文", limit=200)

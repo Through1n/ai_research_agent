@@ -1405,3 +1405,26 @@ def version_direction(ctx, dup_name, new_version):
     old = ctx.papers.get(dup_name) or {}
     old_version = old.get("version") or _guess_version(dup_name)
     return _version_relation(new_version, old_version)
+
+
+def _stage_demo_pdf(filename):
+    """演示语料带真实 PDF 时，把它拷进 PDF_DIR，让版式阅读/翻译能直接打开。
+
+    背景（评测 2026-12-07 的 P0-3）：内置演示语料（DEMO_PAPERS）只入库文本，
+    原 PDF 留在 演示语料/（DEMO_DIR）里；而阅读页只在 UPLOAD_DIR 与 PDF_DIR 找
+    原始 PDF。线上部署包不含 论文样本/，于是「一键加载演示数据」后进阅读页只能
+    看到「纯文本入库、无原始 PDF」的告警——赛题模块三（含联动滚动 7% 创新分）
+    在线演示不了。这里把 DEMO_DIR 里同名 PDF 补拷到 PDF_DIR（幂等、失败静默），
+    使 BERT 双栏 PDF 可被渲染与划词翻译。
+    """
+    if not filename:
+        return
+    try:
+        from config import DEMO_DIR   # 局部导入：不改顶部 import 行，避免行号漂移
+        src = DEMO_DIR / filename
+        dst = PDF_DIR / filename
+        if src.exists() and not dst.exists():
+            import shutil
+            shutil.copy2(src, dst)
+    except Exception:
+        pass    # 只影响阅读页的版式渲染，绝不让它阻断文本入库
