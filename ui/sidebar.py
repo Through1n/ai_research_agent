@@ -530,12 +530,15 @@ def render(ctx):
         st.markdown("---")
         # 演示数据是这里唯一的主动作；维护类操作只留一个次要按钮，不再用分组标题+说明
         # （侧栏一屏里能被读到的行数是有限的，标题本身也是噪音）。
-        if st.button("一键加载演示数据（6 篇）",
+        _demo_n = len(DEMO_PAPERS)
+        if st.button(f"一键加载演示数据（{_demo_n} 篇）",
                      use_container_width=True,
-                     help="向文献库写入 6 篇内置示例论文（Transformer v1/v7、BERT、Adam、VAE、"
-                          "BatchNorm），用于离线演示各项功能（不覆盖已有论文）。后三篇的正文里"
-                          "带真实公式，「🧮 提取 LaTeX 公式」可直接抽出 α = 0.001、"
-                          "θt ← θt−1 − α · m̂t/(√v̂t + ϵ) 这类原文表达式"):
+                     help=f"向文献库写入 {_demo_n} 篇内置示例论文（Transformer v1/v7、BERT、Adam、"
+                          "VAE、BatchNorm，及 RoBERTa/GPT-3/T5 等 16 篇 Transformer 演进线论文），"
+                          "用于离线演示各项功能（不覆盖已有论文）。其中 Adam/VAE/BN 正文带真实公式，"
+                          "「🧮 提取 LaTeX 公式」可直接抽出 α = 0.001、"
+                          "θt ← θt−1 − α · m̂t/(√v̂t + ϵ) 这类原文表达式；16 篇演进线论文的 "
+                          "References 构成真实引用簇，图谱页可建出约 18 节点的引用网络"):
             items = list(DEMO_PAPERS.items())
             done, fails = 0, []
             # 逐项进度：st.status 的 label 可随循环更新，用户能看到 1/3 → 2/3 → 3/3

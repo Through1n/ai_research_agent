@@ -29,6 +29,10 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 # 脚本的副本与线上长期不一致 → 导航定位失败 → 9 条按钮断言全部被"跳过" →
 # 冒烟输出 ✅ 却是假绿。复制常量等于埋一颗必然引爆的雷。
 from ui.sidebar import MENU  # noqa: E402
+# 演示按钮文案以 config.DEMO_PAPERS 为唯一真源：语料篇数变化时脚本自动跟随，
+# 不再硬编码「（6 篇）」——否则加语料后定位失败、断言静默跳过变假绿。
+from config import DEMO_PAPERS as _DEMO_PAPERS  # noqa: E402
+DEMO_BTN = f"一键加载演示数据（{len(_DEMO_PAPERS)} 篇）"
 
 HEAVY = "--heavy" in sys.argv
 
@@ -307,7 +311,7 @@ def phase_fault(problems):
             if not _drain_tasks():
                 problems.append((btn, "上一 case 的后台任务 30s 未排空，闸门断言可能假失败"))
             at, _ = _new()
-            _click(at, "一键加载演示数据（6 篇）")
+            _click(at, DEMO_BTN)
             if not _goto(at, page, problems):
                 continue
             _seed_inputs(at, input_seed)
@@ -393,7 +397,7 @@ def main():
     print("\n[2] 加载演示数据后逐页渲染")
     try:
         at, dt = _new()
-        if not _click(at, "一键加载演示数据（6 篇）"):
+        if not _click(at, DEMO_BTN):
             _miss(problems, "sidebar", "未找到「一键加载演示数据」按钮")
         else:
             print(f"  加载耗时 {dt:.1f}s")
@@ -423,7 +427,7 @@ def main():
                 continue
             try:
                 at, _ = _new()
-                if not _click(at, "一键加载演示数据（6 篇）"):
+                if not _click(at, DEMO_BTN):
                     _miss(problems, "sidebar", "演示数据按钮未找到")
                     continue
                 if not _goto(at, page, problems):

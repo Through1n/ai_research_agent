@@ -28,6 +28,9 @@ os.chdir(ROOT)
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 from ui.sidebar import MENU  # noqa: E402
+# 演示按钮文案以 config.DEMO_PAPERS 为唯一真源，语料篇数变化时自动跟随。
+from config import DEMO_PAPERS as _DEMO_PAPERS  # noqa: E402
+DEMO_BTN = f"一键加载演示数据（{len(_DEMO_PAPERS)} 篇）"
 
 READING_LABEL = MENU[3]          # 📖 版式阅读与智能翻译
 QA_LABEL = MENU[2] if "问答" in MENU[2] else next(m for m in MENU if "问答" in m)
@@ -101,7 +104,7 @@ def _click(at, label):
 
 def _load_demo(at):
     t0 = time.time()
-    if not _click(at, "一键加载演示数据（6 篇）"):
+    if not _click(at, DEMO_BTN):
         _fail("演示数据", "未找到「一键加载演示数据」按钮")
         return False
     print("  （演示数据加载耗时 %.1fs）" % (time.time() - t0))

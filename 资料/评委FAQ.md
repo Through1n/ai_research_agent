@@ -21,7 +21,7 @@
 | **C. 一键脚本** | Windows 双击 `start.bat`；macOS/Linux `./start.sh` | 首次 3–8 分钟 | 想验证源码可复现 |
 
 > Docker 镜像**启动时自动加载演示数据**（`Dockerfile.quick` 的 CMD 先跑 `_quick_load_demo.py`），
-> 打开浏览器就是「文献库 6 篇」的可用状态，侧边栏按钮都不用点。
+> 打开浏览器就是「文献库 22 篇」的可用状态，侧边栏按钮都不用点。
 
 ### Q2. 我没有智谱 / OpenAI 的 API Key，能看什么？
 
@@ -37,19 +37,15 @@
 
 ### Q3. 侧边栏那个「一键加载演示数据」点了会发生什么？
 
-向文献库写入 **6 篇内置示例论文**（`config.py:147` `DEMO_PAPERS`）：
+向文献库写入 **22 篇内置示例论文**（`config.py` `DEMO_PAPERS`，其中 16 篇演进线语料合并自 `services/demo_corpus.py`），分两组：
 
-| 文件 | 论文 | 用途 |
-|---|---|---|
-| `1706.03762v7.pdf` | Attention Is All You Need (v7) | 与 v1 配对做**同文多版本去重与差异对比** |
-| `1706.03762v1.pdf` | Attention Is All You Need (v1) | 上篇的旧版本，供版本管理与差异对比 |
-| `1810.04805v2.pdf` | BERT | 与 Transformer 有真实引用关系，用于**引用图谱** |
-| `1412.6980v9.pdf` | Adam: A Method for Stochastic Optimization | 正文带真实数学公式，供**公式提取**演示 |
-| `1312.6114v10.pdf` | Auto-Encoding Variational Bayes | 同上（重参数化 + 变分下界公式） |
-| `1502.03167v3.pdf` | Batch Normalization | 同上（归一化公式） |
+| 分组 | 篇数 | 代表论文 | 用途 |
+|---|---|---|---|
+| 核心 6 篇 | 6 | Transformer v1/v7、BERT、Adam、VAE、BatchNorm | 同文多版本去重与差异对比、真实数学公式提取 |
+| Transformer 演进线 | 16 | RoBERTa、T5、GPT-3、BART、ViT、CLIP 等 | 按真实时间线引用更早论文，构建**批量引用图谱**（合并后 18 节点 / 58 条真实引用边） |
 
-**幂等**：已加载过的不重复写入（`ui/sidebar.py:481` `if fn not in ctx.files`），
-同一份 storage 反复重启不会灌重复数据。点完看到顶部 `✅ 演示数据已就绪，当前文献库 6 篇` 即成功。
+**幂等**：已加载过的不重复写入（`ui/sidebar.py` `if fn not in ctx.files`），
+同一份 storage 反复重启不会灌重复数据。点完看到顶部 `✅ 演示数据已就绪，当前文献库 22 篇` 即成功。
 
 ### Q4. 双击 `start.bat` 闪退 / 没反应？
 
@@ -268,10 +264,7 @@ Docker 镜像里则预置了三个零崩溃种子文件（`Dockerfile.quick` 第
 
 ### Q22. 演示数据是哪来的？会不会有版权问题？
 
-内置 6 篇均为 **arXiv 公开预印本**（1706.03762 v1/v7、1810.04805 v2、1412.6980 v9、
-1312.6114 v10、1502.03167 v3）。其中 Transformer v7 与 BERT v2 的原始 PDF 随仓库放在 `演示语料/`，
-其余 4 篇可用 `sh scripts/fetch_pdfs.sh` 现拉现用；`data.csv` 是自造的示例表格（写作页
-「📂 载入示例数据」用，不属于演示语料）。没有抓取任何付费墙内容。
+内置 22 篇均为 **arXiv 公开预印本**（核心 6 篇：1706.03762 v1/v7、1810.04805 v2、1412.6980 v9、1312.6114 v10、1502.03167 v3；演进线 16 篇为 RoBERTa / T5 / GPT-3 / ViT / CLIP 等公开论文）。文本语料随仓库内置（`services/demo_corpus.py`），原始 PDF 仅 Transformer v7 与 BERT v2 随仓库放在 `演示语料/`，其余可用 `sh scripts/fetch_pdfs.sh` 现拉现用；`data.csv` 是自造的示例表格（写作页「📂 载入示例数据」用，不属于演示语料）。没有抓取任何付费墙内容。
 
 ---
 

@@ -18,7 +18,8 @@ import sys
 from _dist_verify_common import ROOT, FrozenApp, pick_port, require_exe, wait_http
 
 PORT = 8765
-# 本次业务代码的特征串：只有新代码里才有（旧文案是「（v1/v7/BERT）」）
+# 本次业务代码的特征串：验的是 dist 冻结副本里的文案，按打包时的篇数写。
+# ⚠️ 源码已扩到 22 篇；重跑 build_desktop.bat 后须同步这里（及 dist_deep 的 BTN/EXPECT）。
 FINGERPRINT = "一键加载演示数据（6 篇）"
 
 

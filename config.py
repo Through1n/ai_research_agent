@@ -359,6 +359,12 @@ References
     },
 }
 
+# 图谱演示语料（16 篇 Transformer 演进线真实引用簇）单独放 services/demo_corpus.py，
+# 这里合并。import 刻意不挪到文件顶部：顶部 import 行被技术文档按行号引用（:12/:13/:146-170），
+# 加一行会让全部漂移；此处位于 DEMO_PAPERS 定义之后、get_cfg 之前，无文档引用，安全。
+from services.demo_corpus import DEMO_PAPERS_EXTRA          # noqa: E402
+DEMO_PAPERS.update(DEMO_PAPERS_EXTRA)
+
 
 def get_cfg():
     """以字典形式返回关键配置，便于文档/页面展示。"""

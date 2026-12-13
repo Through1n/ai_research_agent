@@ -361,7 +361,7 @@ def _render_pack(ctx, pack):
 
     nodes = pack.get("nodes") or []
     if not nodes:
-        empty_state("图谱为空节点。", hints=["点击左侧「一键加载演示数据（6 篇）」", "或在文献库上传 PDF"])
+        empty_state("图谱为空节点。", hints=["点击左侧「一键加载演示数据」", "或在文献库上传 PDF"])
         return
 
     # KPI 指标条先行（Round 17 UI/UX，借鉴 Stripe/Vercel 仪表盘：hero 指标先行、
@@ -490,10 +490,11 @@ def render(ctx):
                 "尚未构建图谱",
                 desc="构建后，这里会展示引用关系网络图、KPI 指标与图论指标表、基石/边缘论文结论。",
                 actions=["点上方「构建引用图谱」，解析文献间的真实引用关系",
-                         "演示数据加载后可一键生成 BERT→Transformer 关系",
+                         "演示数据含 16 篇 Transformer 演进线论文，可建出真实引用簇",
                          "无真实引用边时，展开下方「渲染设置」用演示模式示意图谱兜底"],
-                footer="⚠️ 本地演示语料经版本合并后仅 2-3 个逻辑节点，未达赛题『20 篇』规模；"
-                       "图谱指标在小语料下仅供参考，上传更多含 References 的 PDF 效果更佳。",
+                footer="💡 内置演示数据经版本合并后可形成约 18 个逻辑节点的真实引用图谱"
+                       "（RoBERTa/GPT-3/T5 等均引用 Transformer/BERT）；"
+                       "上传更多含 References 的 PDF 可进一步丰富网络。",
             )
 
         # 演示模式属于「兜底渲染方式」，不是主路径：收进渲染设置，避免与主按钮并列
@@ -521,7 +522,7 @@ def render(ctx):
                     except Exception as e:
                         friendly_error("演示模式示意图谱", e,
                                        reasons=["论文数量不足 2 篇", "embedding 推理失败"],
-                                       actions=["先加载演示数据（6 篇）", "或上传至少 2 篇 PDF"])
+                                       actions=["先加载演示数据", "或上传至少 2 篇 PDF"])
 
     # ===== 区二：领域综述与前沿方向生成（与图谱可视化明确区分） =====
     # 原先这里有一条 st.markdown("---")：但紧跟其后的 _sec_head 本身已经是分区信号，

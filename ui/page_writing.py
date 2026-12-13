@@ -310,7 +310,7 @@ def _csv_section(ctx):
 
     df = st.session_state.get("df")
     if df is None:
-        empty_state("尚未载入数据，暂无可可视化的内容。",
+        empty_state("尚未载入数据，暂无可视化的内容。",
                     hints=["上传 CSV 文件", "或点击上方「📂 载入示例数据」"])
         return
     # 原始表只是核对用，默认折叠：首屏让位给真正的「自动推荐出的图」。

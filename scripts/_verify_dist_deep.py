@@ -9,6 +9,9 @@ import sys
 from _dist_verify_common import ROOT, FrozenApp, pick_port, require_exe, wait_http
 
 PORT = 8766
+# ⚠️ dist/ 是打包时的冻结副本：源码 DEMO_PAPERS 已扩到 22 篇，但旧 dist 仍是 6 篇。
+# 本脚本验的是「当前 dist 产物」，所以这几个常量按 dist 里的实际文案写；
+# 重新 build_desktop.bat 后须同步改成新篇数（BTN / EXPECT / FINGERPRINT 三处）。
 BTN = "一键加载演示数据（6 篇）"
 EXPECT = "文献库 6 篇"
 
