@@ -15,9 +15,9 @@ ALLOWED_MODULES = {
 
 # 禁止的属性/调用名（典型逃逸路径）
 _FORBIDDEN_ATTRS = {"system", "popen", "execv", "spawn", "kill", "remove", "rmtree",
-                    "urlopen", "socket", "connect", "startfile"}
+                    "urlopen", "socket", "connect", "startfile", "read_pickle", "from_pickle"}
 _FORBIDDEN_FUNCS = {"eval", "exec", "compile", "__import__", "globals", "locals",
-                    "breakpoint", "input", "open"}
+                    "breakpoint", "input", "open", "getattr", "setattr", "delattr", "vars"}
 
 
 class SandboxViolation(Exception):
@@ -48,4 +48,9 @@ def validate_code(code):
             name = getattr(f, "id", None) or getattr(f, "attr", None)
             if name in _FORBIDDEN_FUNCS:
                 raise SandboxViolation(f"禁止调用 `{name}()`")
+            # numpy.load(allow_pickle=True) 等价于 unpickle，可执行任意代码/读任意文件
+            if name == "load" and any(
+                    k.arg == "allow_pickle" and isinstance(k.value, ast.Constant)
+                    and k.value.value is True for k in node.keywords):
+                raise SandboxViolation("禁止 `load(..., allow_pickle=True)`（等价于反序列化任意对象）")
     return None

@@ -21,7 +21,9 @@ from services.state import tokenize
 from services import rag, library, graph as gsvc, track
 from services.query_expansion import _offline_expand
 from core.sandbox import validate_code, SandboxViolation
-from core.guardrails import check_injection, redact_secrets, validate_citations
+from core.guardrails import (check_injection, redact_secrets, validate_citations,
+                             grade_retrieval)
+from core.llm import _redact_for_log
 from core.router import keyword_route
 from core.planner import fallback_plan
 
@@ -190,8 +192,19 @@ class TestSandbox(unittest.TestCase):
             with self.assertRaises(SandboxViolation, msg=bad):
                 validate_code(bad)
 
+    def test_blocks_attr_escape_and_pickle(self):
+        # 2026-12-13：getattr 可绕过 dunder 静态检查、read_pickle/allow_pickle 可 RCE
+        for bad in ["getattr((), '__class__')",
+                    "import pandas as pd\npd.read_pickle('/etc/passwd')",
+                    "import numpy as np\nnp.load('x.npy', allow_pickle=True)",
+                    "x = vars()"]:
+            with self.assertRaises(SandboxViolation, msg=bad):
+                validate_code(bad)
+
     def test_allows_science(self):
         validate_code("import numpy as np\nprint(np.arange(3).sum())")
+        # 普通 np.load 不带 allow_pickle 应放行
+        validate_code("import numpy as np\nnp.load('x.npy')")
 
 
 class TestGuardrails(unittest.TestCase):
@@ -208,6 +221,21 @@ class TestGuardrails(unittest.TestCase):
         self.assertTrue(validate_citations("结论【3】", 2))
         self.assertTrue(validate_citations("无角标结论", 2))
         self.assertEqual(validate_citations("结论【1】", 2), [])
+
+    def test_grade_retrieval_chinese_query(self):
+        # 2026-12-13：纯中文问题旧版得空 token → 恒 0 分 → 误拒答
+        chunk = "注意力机制是 Transformer 的核心，多头注意力 multi-head attention 提升表达"
+        _, g, mx = grade_retrieval("注意力机制是怎么工作的？", [chunk], ["a"])
+        self.assertGreater(g, 0.0, "纯中文相关问题应得到非零相关度，而非被系统性归零")
+        self.assertGreater(mx, 0.0)
+        # 无关问题仍应低分
+        _, g2, _ = grade_retrieval("今天天气怎么样", [chunk], ["a"])
+        self.assertLess(g2, g, "无关问题相关度应低于相关问题")
+
+    def test_redact_for_log_strips_secrets_and_phone(self):
+        out = _redact_for_log("key=sk-abcdefghijklmnop1234 手机 13812345678")
+        self.assertNotIn("sk-abcdefghijklmnop1234", out)
+        self.assertNotIn("13812345678", out)
 
 
 class TestTrack(unittest.TestCase):

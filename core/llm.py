@@ -365,7 +365,7 @@ def _dump_messages(messages, limit=FAIL_LOG_LIMIT):
             s = ""
     if len(s) > limit:
         s = s[:limit] + "...[已截断，共 %d 字符]" % len(s)
-    return s
+    return s  # 落盘脱敏在 _dump_messages 之外的调用点统一处理（见文件末尾 redact_for_log）
 
 
 def _log_llm_failure(err, messages, model=None, caller=None, category="api", kind=None):
@@ -390,7 +390,7 @@ def _log_llm_failure(err, messages, model=None, caller=None, category="api", kin
                 os.makedirs("storage", exist_ok=True)
             except Exception:
                 pass
-        summary = _dump_messages(messages, FAIL_LOG_LIMIT)
+        summary = _redact_for_log(_dump_messages(messages, FAIL_LOG_LIMIT))
         try:
             n_msg = len(messages) if hasattr(messages, "__len__") else -1
         except Exception:
@@ -783,3 +783,20 @@ def parse_json(text):
             return val
     raise ValueError(f"无法解析为 JSON：{text[:200]}")
 
+
+def _redact_for_log(text):
+    """失败日志落盘前的密钥/隐私脱敏（延迟导入避免 core 层循环依赖）。
+
+    2026-12-13 修复：旧版把 prompt 明文写进 storage/llm_failures.log，用户若在
+    提问里粘贴 API Key / token / 身份证号会长期留在磁盘。这里复用 guardrails
+    的同一套脱敏正则，失败时安全降级为原文（日志写入本身也有 try 兜底）。
+    """
+    try:
+        import re
+        from core.guardrails import redact_secrets
+        out = redact_secrets(text)
+        # 中国大陆手机号（guardrails 的 Key 正则不覆盖这类 PII）
+        out = re.sub(r"(?<!\d)1[3-9]\d{9}(?!\d)", "1**********", out)
+        return out
+    except Exception:
+        return text

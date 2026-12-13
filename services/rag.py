@@ -883,7 +883,9 @@ def answer(ctx, question, use_rerank=False, history=None, source_filter=None,
                                         "确实包含该事实；删除资料中没有依据的内容；资料不足处明确说明。"},
         ]
         new_text = _llm_complete(ctx, repair, temperature=0.0)
-        if new_text and new_text.strip() and new_text.strip() != text.strip():
+        # 2026-12-13：修复调用失败会返回降级占位，不能拿它覆盖原本有效的答案（_is_deg 见 :872）。
+        if (new_text and new_text.strip() and new_text.strip() != text.strip()
+                and not (_is_deg(new_text) if _is_deg else "【LLM 暂时不可用" in str(new_text))):
             text = new_text
         issues = check(text)
         repairable = [i for i in issues if "超出有效来源范围" not in i]

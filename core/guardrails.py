@@ -542,11 +542,11 @@ def grade_retrieval(query, source_texts, source_ids=None):
     时按 0-based 下标作为 key。
     """
     q = (query or "").lower()
-    q_tokens = set(re.findall(r"[a-z0-9][a-z0-9\-\.]*", q))
+    q_tokens = _retrieval_tokens(q)
     scores = {}
     for i, t in enumerate(source_texts or []):
         cid = (source_ids[i] if source_ids else i)
-        toks = set(re.findall(r"[a-z0-9][a-z0-9\-\.]*", (t or "").lower()))
+        toks = _retrieval_tokens((t or "").lower())
         if not q_tokens:
             scores[cid] = 0.0
             continue
@@ -554,3 +554,23 @@ def grade_retrieval(query, source_texts, source_ids=None):
         scores[cid] = round(min(max(hit, 0.0), 1.0), 4)
     vals = list(scores.values()) or [0.0]
     return scores, round(sum(vals) / len(vals), 4), round(max(vals), 4)
+
+
+def _retrieval_tokens(text):
+    """检索相关性打分的锚点集：英文整词 + 中文单字/二元组。
+
+    修复（2026-12-13）：旧版 grade_retrieval 只用 `[a-z0-9]` 提词，纯中文问题
+    （如「注意力机制是怎么工作的？」）得到空集 → 所有候选片段得 0 分 → 与
+    ADAPTIVE_MEAN_FLOOR 比较时误触发「候选池整体无关」拒答。中文科研助手的
+    主问法就是中文，等于把核心链路的中文问题系统性挡在门外。
+    这里复用 services/state.py:tokenize 的同一套口径（中文 bigram），但放在
+    core 层自持，避免 core → services 的反向依赖。只做词面锚点，不引入外部模型。
+    """
+    low = (text or "").lower()
+    toks = set(re.findall(r"[a-z0-9][a-z0-9\-\.]*", low))
+    for seg in re.findall(r"[\u4e00-\u9fff]+", low):
+        if len(seg) == 1:
+            toks.add(seg)
+        else:
+            toks.update(seg[i:i + 2] for i in range(len(seg) - 1))
+    return toks
