@@ -595,25 +595,51 @@ def _sample_process_memory(process, current_peak):
 
 
 def _validate_prepared(prepared, expected_pages, extracted_pages, total_chars,
-                       ocr_error=""):
+                       ocr_error="", failed_pages=None):
     """对逐页提取结果做完整性校验；异常时返回带 error 键的结果，正常返回 None。
 
     2026-10 R1 修复：损坏/截断 PDF 此前会被静默入库（0 页幽灵文献 / 静默丢正文）。
     - 无法打开 / 加密 / 0 页 / 全部页失败 / 文本量过少 → error（UI 不入库）
-    - 成功提取页 < 声称页数的 70% → error(reason=truncated)，并带
-      truncated/expected_pages/extracted_pages 字段供 UI 做警示
-    - 成功页占比 70%~100% 但有缺页 → 仅带 truncated 字段（warning 级提示）
+    - 真实解析失败页导致可用页 < 声称页数的 70% → error(reason=truncated)
+    - 有少量真实失败页 → 仅带 truncated 字段（warning 级提示）
+
+    2026-12-20 修正「空白页被误判成文件不完整」：
+    官方 541 页教材实测有 4 页是无文本层的空白/纯图页，解析**没有报错**，
+    但旧实现用「有文本的页数 < 声称页数」判 truncated，完整文件因此被提示
+    「PDF 疑似不完整，建议核对原文件」。现在把缺页分成两类：
+      failed_pages（解析报错 / 超时）→ 真正的完整性风险，继续警示；
+      blank_pages（解析成功但无文本层）→ 正常现象，只给中性说明，不再报不完整。
     """
     try:
         expected_pages = int(expected_pages or 0)
         extracted_pages = int(extracted_pages or 0)
         total_chars = int(total_chars or 0)
+        real_failed = len(failed_pages or [])
+        blank_pages = max(0, expected_pages - extracted_pages - real_failed)
+        usable_pages = max(0, expected_pages - real_failed)
         prepared["expected_pages"] = expected_pages
         prepared["extracted_pages"] = extracted_pages
-        prepared["truncated"] = bool(expected_pages > 0 and extracted_pages < expected_pages)
+        prepared["blank_pages"] = blank_pages
+        prepared["failed_count"] = real_failed
+        # 只有「解析报错/超时的页」才算文件可能不完整；空白页不算。
+        prepared["truncated"] = bool(real_failed > 0)
+        # 扫描件 OCR 是否发生过模型侧失败（占位/报错文案已被 is_ocr_error_text 拦成失败页）。
+        prepared["ocr_failed"] = bool(prepared.get("scanned") and ocr_error)
         if expected_pages <= 0:
             prepared["error"] = "PDF 没有任何可读页面（0 页），未入库。"
             prepared["reason"] = "empty"
+            return prepared
+        # 扫描件 OCR 失败（模型服务报错 / 额度不足 / Key 无效）：必须给「OCR 失败」结论，
+        # 否则用户会照着「文件截断」去重新下载 PDF，方向完全指错。
+        # 2026-12-20 实测：智谱 Key 余额不足时 15 页 OCR 全部返回占位文案，旧逻辑既没拦
+        # 住（占位文案被当正文入库），也没有任何 OCR 失败提示。
+        # 必须放在 extracted_pages<=0 分支**之前**：全页 OCR 失败时 extracted_pages 就是 0，
+        # 落到旧分支会被误报成「未启用 OCR」。
+        if prepared.get("ocr_failed") and usable_pages < expected_pages * 0.7:
+            prepared["error"] = ("扫描件 OCR 失败：模型服务返回错误，未入库。"
+                                 f"详情：{str(ocr_error)[:160]}。"
+                                 "请检查 API Key 额度/有效性及视觉模型可用性后重试。")
+            prepared["reason"] = "ocr_failed"
             return prepared
         if extracted_pages <= 0:
             if prepared.get("scanned"):
@@ -625,13 +651,13 @@ def _validate_prepared(prepared, expected_pages, extracted_pages, total_chars,
                 prepared["error"] = "PDF 所有页面均未提取到有效文本，疑似损坏或纯图片扫描件，未入库。"
                 prepared["reason"] = "corrupt"
             return prepared
-        if extracted_pages < expected_pages * 0.7:
+        if usable_pages < expected_pages * 0.7:
             prepared["error"] = (f"PDF 疑似截断或损坏：声称 {expected_pages} 页，"
-                                 f"实际仅成功提取 {extracted_pages} 页（不足 70%），未入库。"
+                                 f"其中 {real_failed} 页解析失败（可用 {usable_pages} 页，不足 70%），未入库。"
                                  "请重新下载/上传完整的 PDF。")
             prepared["reason"] = "truncated"
             return prepared
-        if total_chars < 200 or extracted_pages < expected_pages * 0.3:
+        if total_chars < 200:
             prepared["error"] = (f"PDF 提取到的有效文本过少（{extracted_pages}/{expected_pages} 页、"
                                  f"共 {total_chars} 字符），疑似截断或损坏，未入库。")
             prepared["reason"] = "truncated"
@@ -829,7 +855,7 @@ def prepare_pdf(ctx, path=None, data=None, filename="paper.pdf", progress_cb=Non
             "page_count": len(page_texts), "minhash": minhash,
         }
         invalid = _validate_prepared(prepared_base, total, extracted_pages, total_chars,
-                                     ocr_error=ocr_error)
+                                     ocr_error=ocr_error, failed_pages=failed_pages)
         if invalid is not None:
             invalid["embedding"] = None
             invalid["fingerprints"] = []
@@ -837,11 +863,11 @@ def prepare_pdf(ctx, path=None, data=None, filename="paper.pdf", progress_cb=Non
             invalid["dup_sim"] = 0.0
             invalid["dup_evidence"] = ""
             return invalid
-        if prepared_base.get("truncated"):
-            # warning 级：有缺页但未达拦截阈值，放行入库并带上提示字段
-            truncated_info = {k: prepared_base[k] for k in ("truncated", "expected_pages", "extracted_pages")}
-        else:
-            truncated_info = {"truncated": False, "expected_pages": total, "extracted_pages": extracted_pages}
+        # warning 级：有真实失败页但未达拦截阈值，放行入库并带上提示字段；
+        # blank_pages（无文本层的空白/纯图页）单独透出，UI 只做中性说明。
+        truncated_info = {k: prepared_base.get(k) for k in
+                          ("truncated", "expected_pages", "extracted_pages",
+                           "blank_pages", "failed_count", "ocr_failed")}
     except Exception as exc:
         return _empty_prepared(filename, raw, f"PDF 完整性校验异常：{exc}", reason="corrupt")
 
@@ -929,7 +955,9 @@ def commit(ctx, prepared, title=None, authors=None, arxiv_id=None, version=None,
         "minhash": prepared.get("minhash") or [],
     }
 
-    # 向量入库（upsert）
+    # 向量入库（upsert）。同名覆盖时删除新文档不再包含的旧 chunk，防止旧正文残留召回。
+    old_ids = {c.get("id") for c in ctx.chunks
+               if c.get("source") == filename and c.get("id")}
     ids, docs, metas = [], [], []
     for i, ch in enumerate(chunks):
         cid = f"{filename}__{i}"
@@ -937,6 +965,18 @@ def commit(ctx, prepared, title=None, authors=None, arxiv_id=None, version=None,
         metas.append({"source": filename, "page": ch["page"], "page_end": ch["page_end"], "index": i})
     if docs:
         ctx.collection.upsert(ids=ids, documents=docs, metadatas=metas)
+    stale_ids = sorted(old_ids - set(ids))
+    if stale_ids:
+        try:
+            ctx.collection.delete(ids=stale_ids)
+        except Exception:
+            pass
+    # 同一 chunk id 可能对应覆盖后的新正文，向量缓存必须随库写入失效。
+    try:
+        from services.rag import clear_embed_cache
+        clear_embed_cache()
+    except Exception:
+        pass
 
     # 同步 chunks 到内存持久化（先移除同名旧块）
     ctx.chunks = [c for c in ctx.chunks if c["source"] != filename]
@@ -1073,6 +1113,12 @@ def library_health(ctx):
         papers = list(getattr(ctx, "files", []) or [])
     except Exception:
         papers = []
+    def _is_corpus(fn):
+        try:
+            return (ctx.papers.get(fn) or {}).get("corpus") == "text"
+        except Exception:
+            return False
+
     per_paper = {}
     for fn in papers:
         try:
@@ -1080,34 +1126,37 @@ def library_health(ctx):
         except Exception:
             per_paper[fn] = 0
     total_chunks = len(ctx.chunks)
+    corpus_papers = [fn for fn in papers if _is_corpus(fn)]
+    demo_only = bool(papers) and len(corpus_papers) == len(papers)
+
+    # 退化判定只看**真实 PDF 解析结果**：内置摘录语料（corpus=="text"）本来就只有
+    # 1 个合成页、必然 100% 落在 page 1，混入统计会把中位数与首页占比整体拉垮，
+    # 让真实 PDF 库（实测 v2=68 / v7=37 chunk）被误报「内容异常退化」。
+    real_papers = [fn for fn in papers if not _is_corpus(fn)] or papers
+    real_set = set(real_papers)
     try:
-        page1 = sum(1 for c in ctx.chunks if int(c.get("page") or 1) <= 1)
+        real_chunks = [c for c in ctx.chunks if c.get("source") in real_set]
     except Exception:
-        page1 = total_chunks
-    ratio1 = (page1 / total_chunks) if total_chunks else 0.0
-    counts = sorted(per_paper.values())
+        real_chunks = list(ctx.chunks)
+    try:
+        page1 = sum(1 for c in real_chunks if int(c.get("page") or 1) <= 1)
+    except Exception:
+        page1 = len(real_chunks)
+    ratio1 = (page1 / len(real_chunks)) if real_chunks else 0.0
+    counts = sorted(per_paper[fn] for fn in real_papers)
     if counts:
         mid = len(counts) // 2
         median = counts[mid] if len(counts) % 2 else (counts[mid - 1] + counts[mid]) / 2.0
     else:
         median = 0.0
 
-    def _is_corpus(fn):
-        try:
-            return (ctx.papers.get(fn) or {}).get("corpus") == "text"
-        except Exception:
-            return False
-
-    corpus_papers = [fn for fn in papers if _is_corpus(fn)]
-    demo_only = bool(papers) and len(corpus_papers) == len(papers)
-
     reasons = []
     if not papers:
         reasons.append("文献库为空")
     elif not demo_only:
         if median < 3:
-            reasons.append(f"每篇文献 chunk 数中位数仅 {median:g}（健康库应 ≥ 3）")
-        if total_chunks and ratio1 > 0.5:
+            reasons.append(f"真实解析文献每篇 chunk 数中位数仅 {median:g}（健康库应 ≥ 3）")
+        if real_chunks and ratio1 > 0.5:
             reasons.append(f"{ratio1:.0%} 的 chunk 集中在第 1 页，后续页面内容缺失")
     return {
         "papers": len(papers), "chunks": total_chunks,
@@ -1235,6 +1284,12 @@ def remove_paper(ctx, filename, delete_vector=True):
 
 def _delete_paper_records(ctx, filename):
     ids = [c["id"] for c in ctx.chunks if c["source"] == filename]
+    # 历史版本可能因旧覆盖逻辑留下孤儿向量；按 source 再查一次，确保彻底删除。
+    try:
+        stored = ctx.collection.get(where={"source": filename}) or {}
+        ids = list(set(ids) | set(stored.get("ids") or []))
+    except Exception:
+        pass
     if ids:
         try:
             ctx.collection.delete(ids=ids)

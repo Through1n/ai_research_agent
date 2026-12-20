@@ -31,9 +31,9 @@ _LIB_REF_KIND = "library_ref"
 # corrupt / truncated；_empty_prepared 调用处(:584) 另写 encrypted。
 _PDF_ERR_TIPS = {
     "empty": (["文件是 0 字节，或没有任何可读页面", "下载中断 / 网盘同步不全"],
-              ["换一个完整的 PDF 重试", "或点击左侧「一键加载演示数据（6 篇）」继续演示"]),
+              ["换一个完整的 PDF 重试", "或点击左侧「一键加载演示数据（22 篇）」继续演示"]),
     "truncated": (["文件不完整：下载中断 / 网盘同步不全 / 磁盘坏块导致对象流丢失"],
-                  ["重新下载完整版后重试", "或点击左侧「一键加载演示数据（6 篇）」继续演示"]),
+                  ["重新下载完整版后重试", "或点击左侧「一键加载演示数据（22 篇）」继续演示"]),
     "corrupt": (["PDF 结构损坏 / 非标准排版", "扫描件但未配置可用的多模态模型 Key"],
                 ["换一个 PDF 重试", "或先加载演示数据继续演示"]),
     "scanned_no_ocr": (["是扫描件，但当前未启用 / 不可用的视觉模型 Key，全部页面都提取不到文本"],
@@ -88,9 +88,18 @@ def _show_prepare_warnings(prepared):
             for fp in failed[:MAX_FAILED_SHOW]:
                 st.caption(f"第 {fp.get('page')} 页：{str(fp.get('error', ''))[:160]}")
     if prepared.get("truncated"):
-        st.caption(f"⚠️ PDF 疑似不完整：声称 {prepared.get('expected_pages', '?')} 页，"
-                   f"成功提取 {prepared.get('extracted_pages', '?')} 页；已按可提取部分入库，"
-                   f"建议核对原文件是否完整。")
+        if prepared.get("ocr_failed"):
+            st.caption(f"⚠️ 扫描件 OCR 有 {prepared.get('failed_count', len(failed))} 页失败"
+                       f"（模型服务报错），成功提取 {prepared.get('extracted_pages', '?')} 页；"
+                       f"已按可提取部分入库，建议检查 API Key 额度/模型可用性后重试。")
+        else:
+            st.caption(f"⚠️ PDF 可能不完整：声称 {prepared.get('expected_pages', '?')} 页，"
+                       f"其中 {prepared.get('failed_count', len(failed))} 页解析失败、"
+                       f"成功提取 {prepared.get('extracted_pages', '?')} 页；已按可提取部分入库，"
+                       f"建议核对原文件是否完整。")
+    blank = int(prepared.get("blank_pages") or 0)
+    if blank:
+        st.caption(f"ℹ️ 另有 {blank} 页为空白页或纯图页（无文本层），已跳过，不影响正文完整性。")
     if prepared.get("scanned"):
         if prepared.get("ocr_error"):
             st.caption(f"🧾 检测为扫描件；OCR 存在失败：{str(prepared['ocr_error'])[:120]}")
@@ -417,15 +426,41 @@ def _prepare_warning_text(prepared):
         parts.append(f"⚠️ 有 {len(failed)} 页解析失败（其余页正常入库）：{pages}"
                      + ("…" if len(failed) > 8 else ""))
     if prepared.get("truncated"):
-        parts.append(f"⚠️ PDF 疑似不完整：声称 {prepared.get('expected_pages', '?')} 页，"
-                     f"成功提取 {prepared.get('extracted_pages', '?')} 页；已按可提取部分入库，"
-                     f"建议核对原文件是否完整。")
+        if prepared.get("ocr_failed"):
+            parts.append(f"⚠️ 扫描件 OCR 有 {prepared.get('failed_count', len(failed))} 页失败"
+                         f"（模型服务报错），成功提取 {prepared.get('extracted_pages', '?')} 页；"
+                         f"已按可提取部分入库，建议检查 API Key 额度/模型可用性后重试。")
+        else:
+            parts.append(f"⚠️ PDF 可能不完整：声称 {prepared.get('expected_pages', '?')} 页，"
+                         f"其中 {prepared.get('failed_count', len(failed))} 页解析失败、"
+                         f"成功提取 {prepared.get('extracted_pages', '?')} 页；已按可提取部分入库，"
+                         f"建议核对原文件是否完整。")
+    blank = int(prepared.get("blank_pages") or 0)
+    if blank:
+        parts.append(f"ℹ️ 另有 {blank} 页为空白页或纯图页（无文本层），已跳过，不影响正文完整性。")
     if prepared.get("scanned"):
         if prepared.get("ocr_error"):
             parts.append(f"🧾 检测为扫描件；OCR 存在失败：{str(prepared['ocr_error'])[:120]}")
         else:
             parts.append("🧾 检测为扫描件，已通过多模态 OCR 提取文本。")
     return "\n\n".join(parts)
+
+
+def _dup_display_name(ctx, dup_name):
+    """查重命中时给人看的名字：优先论文标题，其次文件名。
+
+    2026-12-20：原来只显示 dup_name（就是文件名，如 1706.03762v7.pdf），用户看到
+    「库中已有《1706.03762v7.pdf》」并不知道是哪篇论文，也不利于赛题 3.1 的版本决策。
+    """
+    name = str(dup_name or "").strip()
+    try:
+        paper = (getattr(ctx, "papers", {}) or {}).get(name) or {}
+        title = str(paper.get("title") or "").strip()
+        if title and title != name:
+            return f"{title}（{name}）"
+    except Exception:
+        pass
+    return name or "未知"
 
 
 def _consume_parse(ctx, kind, t):
@@ -459,7 +494,7 @@ def _consume_parse(ctx, kind, t):
         st.session_state["_parse_warnings"] = warn
     if prepared.get("dup_name"):
         st.session_state.pending = prepared
-        msg = (f"⚠️ 语义查重命中：库中已有《{prepared.get('dup_name')}》，"
+        msg = (f"⚠️ 语义查重命中：库中已有《{_dup_display_name(ctx, prepared.get('dup_name'))}》，"
                f"内容相似度 {float(prepared.get('dup_sim') or 0):.1%}。请在下方选择版本决策。")
         set_flash("warning", msg)
         return
@@ -626,6 +661,7 @@ def _render_library_health(ctx):
 
     if not health.get("unhealthy") and not health.get("demo_only"):
         st.caption(f"当前库：{health['papers']} 篇文献 / {health['chunks']} 个片段")
+        _maint()  # agent-20261220: 健康库也暴露维护折叠区（一次性修改，已备份原文件）
         return
     if health.get("empty"):
         st.warning("文献库为空：问答 / 图谱 / 写作 / 对比页将无可检索内容。"
@@ -722,7 +758,7 @@ def _run_rebuild(ctx):
         note.caption(f"✅ 重建完成，总耗时 {float(report.get('elapsed') or 0):.0f}s")
     except Exception:
         pass
-    _show_rebuild_report(report)
+    st.session_state["_agent_rebuild_report"] = report  # agent-20261220: 重绘后回放实测表
     if report.get("ok"):
         set_flash("success", f"✅ 文献库已重建：{len(report.get('results') or [])} 篇，"
                              f"共 {report.get('total_chunks', 0)} 个 chunk")
@@ -763,6 +799,10 @@ def render(ctx):
         # 首屏顺序（2026-10-25 减法）：一行库状态 → 上传主操作 → 其余明细。
         # 首跑自愈的逐篇诊断表已收进「库诊断」折叠区，不再占用首屏。
         _render_library_health(ctx)
+        _saved_report = st.session_state.get("_agent_rebuild_report")  # agent-20261220: 回放重建实测表
+        if _saved_report:
+            st.session_state["_agent_rebuild_report"] = None
+            _show_rebuild_report(_saved_report)
 
         # ---------------- 上传 & 语义查重（本页主操作，必须在首屏可见） ----------------
         # 三个功能区各包一张卡（2026-10-27 逐块重排）：卡片首个子元素里的 .ai-section
@@ -796,7 +836,7 @@ def render(ctx):
                                    f"已停止解析（现场解析会很慢且占用大量内存）。")
                         st.caption("🛠️ 怎么办：换一个更小的 PDF（建议 "
                                    f"≤ {MAX_UPLOAD_MB} MB）；或先点击左侧"
-                                   "「一键加载演示数据（6 篇）」继续演示，其余功能不受影响。")
+                                   "「一键加载演示数据（22 篇）」继续演示，其余功能不受影响。")
                     else:
                         bg_submit("解析并查重：" + f.name,
                                   lambda progress, _d=data, _n=f.name:
@@ -813,7 +853,7 @@ def render(ctx):
 
             pend = st.session_state.get("pending")
             if pend and isinstance(pend, dict):
-                st.caption(f"⚠️ 语义查重命中：库中已有《{pend.get('dup_name','未知')}》，"
+                st.caption(f"⚠️ 语义查重命中：库中已有《{_dup_display_name(ctx, pend.get('dup_name'))}》，"
                            f"内容相似度 {float(pend.get('dup_sim') or 0):.1%}。请选择版本决策：")
                 if pend.get("dup_evidence"):
                     st.caption(f"判定依据：{pend['dup_evidence']}（基于正文内容指纹，非文件名）")
@@ -860,7 +900,7 @@ def render(ctx):
             _section("元数据与排版识别")
             if not ctx.files:
                 empty_state("文献库为空，暂无可识别元数据的论文。",
-                            hints=["在上方上传 PDF", "或点击左侧「一键加载演示数据（6 篇）」"])
+                            hints=["在上方上传 PDF", "或点击左侧「一键加载演示数据（22 篇）」"])
             else:
                 mf = st.selectbox("选择论文", ctx.files, key="meta_sel")
                 _meta_bg = bg_running(kinds={_LIB_META_KIND})
@@ -897,7 +937,7 @@ def render(ctx):
             _section("细粒度结构解析")
             if not ctx.files:
                 empty_state("文献库为空，暂无可解析的细粒度结构。",
-                            hints=["在上方上传 PDF", "或点击左侧「一键加载演示数据（6 篇）」"])
+                            hints=["在上方上传 PDF", "或点击左侧「一键加载演示数据（22 篇）」"])
             else:
                 sf = st.selectbox("选择论文", ctx.files, key="struct_sel")
                 with_vision = st.checkbox("🖼️ 用多模态模型逐图理解（较慢 / 消耗额度）")
@@ -1026,7 +1066,7 @@ def render(ctx):
     with tab_lib:
         # ---------------- 当前库 & 删除 ----------------
         if not ctx.files:
-            empty_state("文献库为空。", hints=["点击左侧「一键加载演示数据（6 篇）」",
+            empty_state("文献库为空。", hints=["点击左侧「一键加载演示数据（22 篇）」",
                                            "或在「上传与解析」页签上传 PDF"])
         else:
             # 库概览指标条（Round 17 UI/UX，借鉴 Stripe KPI 卡：hero 指标先行、
@@ -1145,4 +1185,4 @@ def _commit(ctx, prepared):
         st.rerun()
     except Exception as e:
         friendly_error("入库", e, reasons=["向量库写入失败 / 磁盘空间不足"],
-                       actions=["重试一次", "或点击左侧「一键加载演示数据（6 篇）」继续演示"])
+                       actions=["重试一次", "或点击左侧「一键加载演示数据（22 篇）」继续演示"])

@@ -108,10 +108,42 @@ def detect_scanned(doc, sample=6):
     return poor >= threshold
 
 
+# LLM 通道的「离线占位 / 接口报错」文案标记。视觉模型调用失败时（余额不足、限流、
+# Key 无效等），core/llm.py 不抛异常而是返回一段以「【LLM 暂时不可用」开头的伪响应。
+# 2026-12-20 实测事故：扫描件 15 页 OCR 全部返回该占位文案，旧 is_ocr_error_text 只认
+# "[OCR" 前缀，于是这些报错文案被当成正文入库（3 个垃圾 chunk + 摘要被污染），
+# 重建报告还显示「全部页面解析成功」。下面这些标记用于把这类文本挡在入库之外。
+_LLM_PLACEHOLDER_MARKS = (
+    "【LLM 暂时不可用",
+    "离线占位响应",
+    "请勿作为答案引用",
+    "余额不足或无可用资源包",
+    "触发模型服务限流",
+    "Error code: 429",
+    "Error code: 401",
+    "invalid api key",
+    "API Key 无效",
+)
+
+
+def is_llm_placeholder_text(text):
+    """文本是否是 LLM 通道的离线占位/接口报错文案（绝不能当正文或 OCR 结果入库）。"""
+    head = (text or "").strip()[:600]
+    if not head:
+        return False
+    return any(mark in head for mark in _LLM_PLACEHOLDER_MARKS)
+
+
 def is_ocr_error_text(text):
-    """判断文本是否为 OCR 失败/降级的占位符（不能当作正文入库）。"""
+    """判断文本是否为 OCR 失败/降级的占位符（不能当作正文入库）。
+
+    覆盖两类：``[OCR ...]`` / ``[扫描件 OCR 降级提示]`` 显式占位，以及视觉模型调用
+    失败时透出的 LLM 离线占位/接口报错文案（见 _LLM_PLACEHOLDER_MARKS）。
+    """
     text = (text or "").strip()
-    return text.startswith("[OCR") or text.startswith("[扫描件 OCR 降级提示]")
+    if text.startswith("[OCR") or text.startswith("[扫描件 OCR 降级提示]"):
+        return True
+    return is_llm_placeholder_text(text)
 
 
 def _line_record(line):

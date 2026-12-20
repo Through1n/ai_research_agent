@@ -414,5 +414,24 @@ class TaskCenterTest(unittest.TestCase):
         return st
 
 
+class TaskOwnershipTest(unittest.TestCase):
+    def test_submit_registers_owner_and_snapshot_filters_other_sessions(self):
+        from ui import common
+        fake_st = types.SimpleNamespace(session_state={})
+        with mock.patch.object(common, "st", fake_st), \
+                mock.patch.object(tasks, "submit", return_value="mine"):
+            tid = common.bg_submit("private agent", lambda progress: "secret", kind="agent")
+        self.assertEqual(tid, "mine")
+        self.assertIn("mine", fake_st.session_state[common._BG_TASK_IDS_KEY])
+        self.assertIn("mine", fake_st.session_state[common._OWNED_TASKS_KEY])
+
+        fake_tasks = types.SimpleNamespace(snapshot=lambda: [
+            {"id": "mine", "goal": "private question"},
+            {"id": "other", "goal": "another session"},
+        ])
+        visible = common._owned_task_snapshot(fake_tasks, {"mine"})
+        self.assertEqual([t["id"] for t in visible], ["mine"])
+
+
 if __name__ == "__main__":
     unittest.main()

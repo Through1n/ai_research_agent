@@ -17,10 +17,9 @@ import streamlit as st
 
 from core import agent
 from core.guardrails import CITATION_RE, sanitize_citations
-from services import tasks as task_center
 from ui.common import (render_trace, page_header, ensure_state, friendly_error, empty_state,
                        empty_state_card, llm_guard, long_block, step_text, source_card,
-                       render_task_panel, is_llm_degraded, llm_degraded_banner)
+                       render_task_panel, is_llm_degraded, llm_degraded_banner, bg_submit)
 
 # 截断预览里「完整的来源条目」匹配：扁平 JSON 对象且含 ref/file/source 字段
 _SRC_ITEM_RE = re.compile(r"\{[^{}]*\"(?:ref|file|source)\"\s*:\s*\"[^\"]+\"[^{}]*\}")
@@ -312,9 +311,9 @@ def _submit_goal(ctx, goal):
         return
     if not llm_guard(ctx, "Agent 执行"):
         return
-    task_center.submit("Agent：" + goal[:40],
-                       lambda progress, _g=goal: _agent_worker(ctx, _g, progress),
-                       kind="agent", goal=goal)
+    bg_submit("Agent：" + goal[:40],
+              lambda progress, _g=goal: _agent_worker(ctx, _g, progress),
+              kind="agent", goal=goal)
     try:
         st.toast("任务已提交后台执行，进度见左侧任务中心，可随时切换其他页面", icon="🚀")
     except Exception:

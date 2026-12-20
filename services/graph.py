@@ -212,6 +212,9 @@ def build_graph(ctx, progress_cb=None):
     rep_of_group = {gid: _lib.latest_of(files)[0] for gid, files in _lib.group_versions(ctx).items()}
     reps = list(dict.fromkeys(rep_of_group.values()))
     titles = {n: ctx.papers[n].get("title", n) for n in reps}
+    # 没有引用边不等于没有文献：先保留全部代表论文节点，再检测引用关系。
+    for name in reps:
+        G.add_node(name, title=titles[name], version=ctx.papers[name].get("version", ""))
     idx, freq = _title_token_index(titles)
 
     full, refs = {}, {}
@@ -948,11 +951,12 @@ def _reachable_citers(G, src):
 
 
 def _future_status(ctx, G, src, keywords):
-    """用引用图可达性判定某条 Future Work 是否已被后续论文解决。
+    """用引用图可达性初筛某条 Future Work 的后续研究证据。
 
     判定条件：存在论文 B，(a) B 在 1 跳或 2 跳内引用了提出该 future work 的论文 A，
     且 (b) B 的标题/摘要与该 future work 关键词有实质重叠（≥2 个关键词命中，或标题短语重叠）。
-    命中 → "已解决"；仅 1 个关键词命中或年份不支持 → "存疑"；无命中 → "开放"。
+    命中只能说明“有相关后续工作”，一律标为“存疑”；是否解决必须经过方案与实验的语义核验，
+    不能仅凭引用可达和关键词重合断言“已解决”。
     返回 (status, evidence_list)。
     """
     if G is None or not keywords:
@@ -975,13 +979,13 @@ def _future_status(ctx, G, src, keywords):
         desc = (f"《{info_m.get('title', m)}》({y_m or '年份未知'}) 以 {hops} 跳引用了本文，"
                 f"命中关键词 {len(hits)} 个：{'、'.join(hits[:5])}")
         if not newer:
-            weak.append(f"{desc}（但发表年份 {y_m} 早于本文 {y_src}，不作为「已解决」证据）")
+            weak.append(f"{desc}（但发表年份 {y_m} 早于本文 {y_src}，不作为后续解决证据）")
         elif len(hits) >= 2:
-            evidences.append(desc)
+            evidences.append(desc + "；仅证明存在相关后续工作，尚未核验其方案与实验是否解决该问题")
         else:
             weak.append(f"{desc}（仅命中 1 个关键词，证据不足）")
     if evidences:
-        return "已解决", evidences[:4]
+        return "存疑", evidences[:4]
     if weak:
         return "存疑", weak[:4]
     return "开放", [f"存在 {len(citers)} 篇 1/2 跳引用论文，但无一命中该方向的关键词"]
@@ -1019,7 +1023,7 @@ def explore_future_structured(ctx, G):
 
 def _future_markdown(items):
     """把结构化结果渲染为中文 Markdown 表格（纯确定性，LLM 不可用也能出结果）。"""
-    head = "| 提出的方向（来源） | 状态 | 判断依据（引用图证据） |\n|---|---|---|"
+    head = "| 提出的方向（来源） | 初筛状态 | 判断依据（引用图证据，不等同已解决） |\n|---|---|---|"
     rows = []
     for it in items:
         txt = it["item"].replace("|", "/")[:150]
@@ -1039,19 +1043,20 @@ def explore_future(ctx, G):
     items = explore_future_structured(ctx, G)
     table = _future_markdown(items)
     n_open = sum(1 for i in items if i["status"] == "开放")
-    stat_line = (f"> 引用图可达性判定：共 {len(items)} 条，已解决 "
+    stat_line = (f"> 引用图初筛（不代表语义确认）：共 {len(items)} 条，已解决 "
                  f"{sum(1 for i in items if i['status'] == '已解决')} 条、存疑 "
-                 f"{sum(1 for i in items if i['status'] == '存疑')} 条、开放 {n_open} 条。")
+                 f"{sum(1 for i in items if i['status'] == '存疑')} 条、开放 {n_open} 条。"
+                 "确定性规则不会仅凭关键词重合判定“已解决”。")
 
     structured = "\n".join(
         f"- [{it['status']}] 《{it['source_title']}》({it['year']})：{it['item'][:200]}\n"
         f"  关键词：{'、'.join(it['keywords']) or '无'}；证据：{'；'.join(it['evidence']) or '无'}"
         for it in items) or "（无条目）"
 
-    prompt = f"""下面是**已经用引用图完成结构化判定**的 Future Work 清单（判定依据 = 后续论文在引用图中
-1 跳或 2 跳引用了提出方，且标题/摘要与方向关键词实质重叠）。你的任务**不是重新判断**，而是：
-1) 对每条做语义确认：若证据论文确实解决了该方向，确认"已解决"；若只是部分涉及，改为"部分解决"；
-   若证据不充分，改为"存疑/开放"并说明理由；
+    prompt = f"""下面是**已经用引用图完成初筛**的 Future Work 清单（初筛依据 = 后续论文在引用图中
+1 跳或 2 跳引用了提出方，且标题/摘要与方向关键词实质重叠；这不等于该问题已经解决）。你的任务**不是重新判断引用关系**，而是：
+1) 对每条做语义确认：只有证据明确包含针对该方向的解决方案与验证结果时，才可确认"已解决"；
+   若只是部分涉及，写"部分解决"；证据不充分则保持"存疑/开放"并说明理由；
 2) 从"开放/存疑"条目中提炼 3-5 个真正值得做的未来方向。
 
 结构化清单：

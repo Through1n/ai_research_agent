@@ -166,8 +166,10 @@ def _consume_outline(kind, t):
         return
     st.session_state.outline = res.get("text", "") or ""
     st.session_state.outline_meta = res
-    if res.get("text") and not res.get("empty_library"):
-        # 缓存写入（与旧内联一致：仅成功且非空库时缓存）
+    complete = (bool(res.get("body")) and not res.get("empty_library")
+                and not res.get("llm_error") and not res.get("partial"))
+    if complete:
+        # 只有完整成功的结果才进入缓存；失败或中断结果必须允许修复配置后真正重试。
         cache = st.session_state.get("outline_cache") or {}
         key = (payload.get("idea") or "", str(payload.get("preferred")),
                bool(payload.get("strict")))
@@ -176,6 +178,9 @@ def _consume_outline(kind, t):
     if res.get("empty_library"):
         set_flash("warning", "⚠️ 文献库中没有可抽取的 References，已中止生成"
                              "（不输出任何占位/编造引用）。")
+    elif not complete:
+        set_flash("error", "⚠️ 框架生成未完成：大模型未返回完整正文。本次结果未写入成功缓存，"
+                             "请检查 Provider 配置或网络后重试。")
     else:
         set_flash("success", "✅ 框架已生成（References 为确定性拼接，已做白名单校验）")
 

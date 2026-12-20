@@ -271,6 +271,23 @@ class TestEnhancedReviewAndFuture(unittest.TestCase):
         self.assertIn("Price", md)   # 口径说明（Price 累积优势模型）
 
 
+class TestFutureWorkEvidence(unittest.TestCase):
+    def test_keyword_overlap_does_not_claim_solved(self):
+        ctx = FakeCtx(
+            {"old.pdf": "Future work remains open for quantum calibration.",
+             "new.pdf": "Quantum calibration benchmark. No solution is proposed."},
+            {"old.pdf": "Original Quantum Study",
+             "new.pdf": "Quantum Calibration Benchmark"},
+            {"old.pdf": "2020", "new.pdf": "2024"})
+        G = nx.DiGraph()
+        G.add_edge("new.pdf", "old.pdf")
+        status, evidence = gsvc._future_status(
+            ctx, G, "old.pdf", ["quantum", "calibration"])
+        self.assertEqual(status, "存疑")
+        self.assertNotEqual(status, "已解决")
+        self.assertIn("尚未核验", evidence[0])
+
+
 class TestCitationInsightsTool(unittest.TestCase):
     """citation_insights agent 工具：注册 + 离线可执行。"""
 

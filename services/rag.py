@@ -60,14 +60,16 @@ _VERSION_RE = re.compile(r"^(?P<base>.+?)v(?P<ver>\d+)(?:_img)?$")
 # 实测本地 ONNX embedding 单次调用固定开销约 150ms，与文本条数弱相关
 # （1 条 154ms / 6 段 229ms / 24 段 519ms）。一次检索内 score_sources 会被
 # 调用 3 次、每次重新算 chunk 正文向量，等于把同一批文本反复编码。
-# 缓存 key 取 (chunk_id, 文本截断长度)：chunk 入库后正文与 id 均不可变，
-# 故缓存安全；容量上限保护内存（8000 × 384 维 float32 ≈ 12MB）。
+# 缓存 key 取 (chunk_id, 文本长度, 正文哈希)：同名覆盖可能复用 chunk id，
+# 仅按长度会在“同长度新正文”场景拿到旧向量；哈希确保内容变化即失效。
 _EMBED_CACHE = {}
 _EMBED_CACHE_MAX = 8000
 
 
 def _embed_key(c):
-    return (c.get("id"), len((c.get("text") or "")[:2000]))
+    text = (c.get("text") or "")[:2000]
+    digest = hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
+    return (c.get("id"), len(text), digest)
 
 
 def clear_embed_cache():
@@ -736,12 +738,24 @@ def build_grouped_context(groups):
     return "\n\n".join(blocks), index
 
 
+# 专有名词保原文规则（2026-12-20）：跨文献对比实测中，模型把表头/行名里的
+# Transformer、BERT 意译成「变压器」「伯特」，表格因此既不专业也无法与原文对上。
+# 学术场景里模型名/方法名/数据集/指标/超参数必须与原文一致，否则溯源直接失效。
+PROPER_NOUN_RULE = (
+    "；专有名词一律保留英文原文，禁止意译：模型名/方法名/论文名（如 Transformer、BERT、"
+    "GPT-3、RoBERTa、LayerNorm、ResNet）、数据集与评测指标（如 WMT 2014、BLEU、SQuAD、GLUE）、"
+    "超参数与术语（如 β_1、β_2、warmup steps、context window）必须写成原文，"
+    "不得译成「变压器」「伯特」这类中文；表格的表头与行名同样适用。"
+)
+
+
 def qa_messages(question, context, extra_instruction=""):
     sys = ACADEMIC_SYSTEM
     user = (f"参考资料（编号即来源）：\n{context}\n\n"
             f"问题：{question}\n"
             f"请严格依据资料用中文作答，每个事实结论后标注【n】；对比类问题用 Markdown 表格；"
             f"资料不足或与问题无关时，只给一句简短说明，禁止附加无关内容、表格或客套话。"
+            f"{PROPER_NOUN_RULE}"
             f"{extra_instruction}")
     return [{"role": "system", "content": sys}, {"role": "user", "content": user}]
 
@@ -755,7 +769,8 @@ def compare_messages(question, context, papers):
             f"请严格依据资料用中文作答：\n"
             f"1) 先按论文分别陈述，每篇至少一段，每句事实后标注【Pn-m】角标；\n"
             f"2) 最后必须给出一张 Markdown 对比表格：行为对比维度，列为 {listing}，每格注明角标；\n"
-            f"3) 某篇资料不足时明确写“该论文资料不足”，禁止编造。")
+            f"3) 某篇资料不足时明确写“该论文资料不足”，禁止编造。"
+            f"{PROPER_NOUN_RULE}")
     return [{"role": "system", "content": ACADEMIC_SYSTEM}, {"role": "user", "content": user}]
 
 
@@ -769,7 +784,7 @@ def _library_hint(ctx):
         n = 0
     if n == 0:
         return ("；当前文献库为空，请先到「文献库管理」上传 PDF，"
-                "或点击左侧「一键加载演示数据（6 篇）」后再提问")
+                "或点击左侧「一键加载演示数据（22 篇）」后再提问")
     if n < SMALL_LIBRARY_CHUNKS:
         return (f"；当前文献库仅 {n} 个片段（{len(getattr(ctx, 'files', []) or [])} 篇），"
                 f"覆盖面有限，建议补充文献或到「文献库管理」重建索引后重试")

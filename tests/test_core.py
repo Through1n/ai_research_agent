@@ -45,9 +45,24 @@ def fake_embed(texts):
 class FakeCollection:
     def __init__(self, ctx):
         self.ctx = ctx
+        self.rows = {c["id"]: {"text": c["text"], "source": c["source"]}
+                     for c in ctx.chunks}
 
     def count(self):
         return len(self.ctx.chunks)
+
+    def upsert(self, ids, documents, metadatas):
+        for cid, doc, meta in zip(ids, documents, metadatas):
+            self.rows[cid] = {"text": doc, "source": meta["source"]}
+
+    def delete(self, ids):
+        for cid in ids:
+            self.rows.pop(cid, None)
+
+    def get(self, where=None):
+        source = (where or {}).get("source")
+        return {"ids": [cid for cid, row in self.rows.items()
+                        if source is None or row["source"] == source]}
 
     def query(self, query_texts, n_results):
         qv = np.asarray(fake_embed(query_texts)[0])
@@ -82,6 +97,9 @@ class FakeCtx:
 
     def save_library(self):
         pass
+
+    def rebuild_bm25(self):
+        self.bm25 = BM25Plus([tokenize(c["text"]) for c in self.chunks]) if self.chunks else None
 
     def __init__(self, papers=None, texts=None):
         self.chunks = []
@@ -163,6 +181,32 @@ class TestSemanticDedup(unittest.TestCase):
         self.assertIsNone(name)
 
 
+class TestLibraryOverwrite(unittest.TestCase):
+    @staticmethod
+    def _prepared(texts):
+        return {
+            "filename": "same.pdf", "page_count": 1, "scanned": False,
+            "full_text": "\n".join(texts), "embedding": None,
+            "_chunks": [{"text": t, "page": 1, "page_end": 1} for t in texts],
+        }
+
+    def test_shorter_overwrite_removes_stale_vectors(self):
+        ctx = FakeCtx()
+        library.commit(ctx, self._prepared(["old0", "old1", "old2"]))
+        self.assertEqual(len(ctx.collection.rows), 3)
+        library.commit(ctx, self._prepared(["new0"]))
+        self.assertEqual(set(ctx.collection.rows), {"same.pdf__0"})
+        self.assertEqual([c["id"] for c in ctx.chunks], ["same.pdf__0"])
+        library.remove_paper(ctx, "same.pdf")
+        self.assertEqual(ctx.collection.rows, {})
+
+    def test_embed_cache_key_includes_content_hash(self):
+        a = {"id": "same.pdf__0", "text": "abc"}
+        b = {"id": "same.pdf__0", "text": "xyz"}
+        self.assertEqual(len(a["text"]), len(b["text"]))
+        self.assertNotEqual(rag._embed_key(a), rag._embed_key(b))
+
+
 class TestCitationGraph(unittest.TestCase):
     def setUp(self):
         self.ctx = FakeCtx(texts={"att.pdf": T_ATT, "bert.pdf": T_BERT})
@@ -183,6 +227,14 @@ class TestCitationGraph(unittest.TestCase):
         corner, edge = gsvc.classify_papers(G, m)
         self.assertIn("att.pdf", corner)
         self.assertIn("bert.pdf", edge)
+
+    def test_disconnected_papers_keep_nodes(self):
+        ctx = FakeCtx(texts={"one.pdf": "Independent alpha study without references.",
+                             "two.pdf": "Independent beta study without references."})
+        G, edges = gsvc.build_graph(ctx)
+        self.assertEqual(set(G.nodes), {"one.pdf", "two.pdf"})
+        self.assertEqual(edges, [])
+        self.assertEqual(set(gsvc.analyze(G)["pagerank"]), {"one.pdf", "two.pdf"})
 
 
 class TestSandbox(unittest.TestCase):
@@ -286,6 +338,38 @@ class TestAgentLoop(unittest.TestCase):
         self.assertIn("tool", kinds)
         finals = [e for e in trace.to_dicts() if e["kind"] == "final"]
         self.assertTrue(finals and "P100" in finals[-1]["content"])
+
+
+class TestAgentResultContracts(unittest.TestCase):
+    def test_tool_success_and_failure_contracts(self):
+        from core import agent
+        self.assertTrue(agent._tool_ok({"saved": True}))
+        self.assertTrue(agent._tool_ok({"ok": True}))
+        self.assertTrue(agent._tool_ok({"rc": 0, "stdout": "", "stderr": ""}))
+        self.assertTrue(agent._tool_ok({"results": [{"title": "real"}]}))
+        self.assertFalse(agent._tool_ok({"ok": False, "results": [{"title": "invalid"}]}))
+        self.assertFalse(agent._tool_ok({"rc": -2, "blocked": True, "reason": "blocked"}))
+        self.assertFalse(agent._tool_ok({"rc": 1, "stdout": "partial", "stderr": "failed"}))
+        self.assertFalse(agent._tool_ok({"degraded": True, "results": []}))
+
+    def test_degraded_message_is_failed_step(self):
+        from core import agent
+        from core.llm import _fake_response
+        from core.planner import make_task
+        from core.trace import Trace
+        ctx = FakeCtx()
+        msg = _fake_response("offline", reason="测试断网").choices[0].message
+        ctx.llm = types.SimpleNamespace(chat=lambda *a, **k: msg)
+        task = make_task("T1", "检索证据")
+        status, content, tools_used, note, _ = agent._execute_task(
+            ctx, None, "qa", set(), [], [], task, Trace("goal", "tester"),
+            lambda: None, 1, {"round": 0, "iters": 0}, global_cap=1)
+        self.assertEqual(status, "failed")
+        self.assertEqual(content, "")
+        self.assertEqual(tools_used, [])
+        self.assertIn("测试断网", note)
+        self.assertFalse(agent.plan_completion([
+            dict(task, status=status, note=note)])["complete"])
 
 
 class TestRecommendationLogic(unittest.TestCase):

@@ -43,7 +43,7 @@
 
 - **研究生 / 科研人员**：需要快速读懂一批英文论文、跨文献对比方法与结果、追踪方向最新进展、起草开题或论文框架。系统的「跨文献问答」「图谱综述」「写作 Copilot」直接服务这一主线。
 - **教学与评审场景**：常无真实 API Key 或外网受限。系统为此做了完整离线降级：无 Key 时 PDF 原生解析、混合检索、语义去重、引用图谱、追踪增量比对照常运行，演示数据一键加载（`ui/sidebar.py :: render` + `_build_demo@ui/page_graph.py:97` 演示图谱兜底）。
-- **工程复现场景**：关键指标（入库耗时、去重命中率、建图耗时）均可由 `scripts/verify_official.py`、`scripts/bench_graph.py`、`scripts/selftest.py` 一键复跑（**三者都会清空文献库**：库非空时直接拒绝运行，备份后加 `--force` 才执行）；单元测试 264 项（全套 `tests/`，其中 `test_core.py` 26 项）。
+- **工程复现场景**：关键指标（入库耗时、去重命中率、建图耗时）均可由 `scripts/verify_official.py`、`scripts/bench_graph.py`、`scripts/selftest.py` 一键复跑（**三者都会清空文献库**：库非空时直接拒绝运行，备份后加 `--force` 才执行）；单元测试 293 项（全套 `tests/`，其中 `test_core.py` 31 项）。
 
 ## 1.3 赛题定位
 
@@ -98,7 +98,7 @@ Round 7/8 真实 API Key 全链路实测后：9 页面 UI 冒烟 0 未捕获异�
 
 | # | 赛题痛点 | 由此产生的需求 | 本系统的对应答案 |
 |---|---|---|---|
-| P1 | 双栏 PDF 串读，上下文断裂 | 解析层需感知版面而非盲取文本流 | `_detect_two_columns@services/parsing.py:196`：横跨否决 + 空白带采样 + 栏宽平衡 + 两侧块数 4 条必要条件，不满足即回退单栏 |
+| P1 | 双栏 PDF 串读，上下文断裂 | 解析层需感知版面而非盲取文本流 | `_detect_two_columns@services/parsing.py:228`：横跨否决 + 空白带采样 + 栏宽平衡 + 两侧块数 4 条必要条件，不满足即回退单栏 |
 | P2 | 答案不给出处 / 给假出处 | 每条结论必须可定位到原文页码 | 上下文编号 `[n] 来源：《X》 第N页` → LLM 强制带【n】角标 → UI 渲染可点击页码徽章 |
 | P3 | 模型编造参考文献 | 生成内容必须对照真实文献白名单 | PDF References 段真实抽取 → 白名单校验 → 越界剔除 |
 | P4 | 检索工具与问答割裂 | Agent 能自主调用检索/追踪/解析工具 | 22 个 Function Schema + 6 专家白名单路由 + ReAct 闭环 |
@@ -109,7 +109,7 @@ Round 7/8 真实 API Key 全链路实测后：9 页面 UI 冒烟 0 未捕获异�
 
 ## 2.2 功能需求（按五大类逐条）
 
-**① 多模态与细粒度文档感知**：单/批量上传；内容级语义去重（不依赖文件名，`services/library.py:384 check_duplicate`）；版本识别与差异总结（`services/library.py:1253 group_versions`、`services/library.py:1337 version_diff`）；扫描件检测与多模态 OCR（`services/parsing.py:80 detect_scanned`、`services/parsing.py:383 ocr_page_text`）；标题树（书签优先 `services/parsing.py:659 extract_toc`，无书签走 `services/parsing.py:597 infer_headings_from_text`）；表格抽取（`services/parsing.py:677 extract_tables`）；插图↔图注关联（`services/parsing.py:765 extract_figures`，水平重叠 ≥15% 取垂直最近图注 `services/parsing.py:734 _nearest_caption`）；公式识别与 LaTeX 转换（提示词要求「完整等式」而非碎片，模板 `ui/page_library.py:282 _FORMULA_PROMPT`；输出经 `ui/page_library.py:194-235` 结构修补 `\hat{}` 挂空/套错位与括号失衡）；损坏/截断/加密 PDF 拦截（`services/library.py:597 _validate_prepared`，缺页 >30% 拒收）。
+**① 多模态与细粒度文档感知**：单/批量上传；内容级语义去重（不依赖文件名，`services/library.py:384 check_duplicate`）；版本识别与差异总结（`services/library.py:1308 group_versions`、`services/library.py:1392 version_diff`）；扫描件检测与多模态 OCR（`services/parsing.py:80 detect_scanned`、`services/parsing.py:415 ocr_page_text`）；标题树（书签优先 `services/parsing.py:691 extract_toc`，无书签走 `services/parsing.py:629 infer_headings_from_text`）；表格抽取（`services/parsing.py:709 extract_tables`）；插图↔图注关联（`services/parsing.py:797 extract_figures`，水平重叠 ≥15% 取垂直最近图注 `services/parsing.py:766 _nearest_caption`）；公式识别与 LaTeX 转换（提示词要求「完整等式」而非碎片，模板 `ui/page_library.py:291 _FORMULA_PROMPT`；输出经 `ui/page_library.py:194-235` 结构修补 `\hat{}` 挂空/套错位与括号失衡）；损坏/截断/加密 PDF 拦截（`services/library.py:597 _validate_prepared`，缺页 >30% 拒收）。
 
 **② 抗幻觉 RAG**：单篇问答（超参数/硬件/BLEU 类细粒度问题）；多篇跨文献对比（2–5 篇，`MAX_COMPARE_PAPERS=5`）；单篇范围锁定；查询扩展（中文问英文文献）；内联【n】溯源与可点击页码锚点；引用一致性逐句校验；拒答与自动修复。
 
@@ -121,7 +121,7 @@ Round 7/8 真实 API Key 全链路实测后：9 页面 UI 冒烟 0 未捕获异�
 
 ## 2.3 用户故事（端到端走查）
 
-**故事 A：版本去重（演示路径 2，离线可复现）。** `1706.03762v7.pdf` 与改名的 `1706.03762v1.pdf` 先后入库。系统对每篇算"前 4000 字向量 + 5 段指纹"（`services/library.py:100 _paper_fingerprints`），上传 v1 时查重命中 **0.963228**（阈值 0.90，取"分段指纹 top3 均值"；整篇相似度仅 0.891292 单独看会漏判），界面给出"⚠️ 语义查重命中"与三个决策按钮，选"保留两版"后可对比差异（`services/library.py:1337 version_diff`）。全程不依赖文件名。
+**故事 A：版本去重（演示路径 2，离线可复现）。** `1706.03762v7.pdf` 与改名的 `1706.03762v1.pdf` 先后入库。系统对每篇算"前 4000 字向量 + 5 段指纹"（`services/library.py:100 _paper_fingerprints`），上传 v1 时查重命中 **0.963228**（阈值 0.90，取"分段指纹 top3 均值"；整篇相似度仅 0.891292 单独看会漏判），界面给出"⚠️ 语义查重命中"与三个决策按钮，选"保留两版"后可对比差异（`services/library.py:1392 version_diff`）。全程不依赖文件名。
 
 **故事 B：抗幻觉问答（演示路径 3）。** 问"训练用了什么 GPU？数量和型号？"→ 查询扩展出英文变体 → Dense+Sparse 双路召回 → RRF 融合 6 条 → 上下文以 `[1] 来源：《1706.03762v7.pdf》 第8页第3段` 注入 → LLM 生成带【1】角标的答案 → 逐句校验通过 → 点溯源卡片"第 8 页"徽章页内跳转，或"📖 打开阅读页"直达原版式页面。若改问"量子纠缠"（库内无关），拒答闸门在**调用 LLM 之前**直接回复"未在文献库中找到可靠依据，为避免幻觉我不作答"。
 
@@ -182,7 +182,7 @@ flowchart TD
 分层依赖严格自上而下、不反向：`ui/` → `services/` → `core/`，`tools/` 依赖 `services/`；`storage/` 的路径常量集中在 `config.py`（`STORAGE_DIR` 等）、主读写入口是 `services/state.py`，**另有 3 处直连落盘**：`core/llm.py`（失败日志与配置错误日志）、`services/citation_quality.py`（引用质量磁盘缓存）、`services/library.py`（上传目录与重建前备份）；此外插图解析经 `services/parsing.py` 写入 `UPLOAD_DIR/figs/`，路径由 `ui/page_library.py` 传入。两条主调用链：
 
 1. **功能页链路**：`app.py` 侧边栏菜单 → `ui/page_*.py` → `services/state.py:287 get_container()` 拿统一上下文 `ctx`（含 `collection`/BM25、chunks、LLM 客户端、embedding）→ 直接调 `services/*`；
-2. **Agent 链路**：`ui/page_agent.py` → `core/agent.py:414 run()` → `core/router.py:104 route()` 选专家 → 按 `core/router.py:22 EXPERTS[e]["tools"]` 白名单过滤 `tools/registry.py` 的 schema → LLM Function Calling → `reg.execute(name, args, ctx)` → 结果回灌 → 循环至给出最终答案（`AGENT_MAX_ITERS=8`）。
+2. **Agent 链路**：`ui/page_agent.py` → `core/agent.py:434 run()` → `core/router.py:104 route()` 选专家 → 按 `core/router.py:22 EXPERTS[e]["tools"]` 白名单过滤 `tools/registry.py` 的 schema → LLM Function Calling → `reg.execute(name, args, ctx)` → 结果回灌 → 循环至给出最终答案（`AGENT_MAX_ITERS=8`）。
 
 **路由细节**（`EXPERTS@core/router.py:22`）：6 个专家 = qa / search / graph / writing / reading / parsing，各持工具白名单；LLM 不可用时 `keyword_route@core/router.py:85` 兜底。
 
@@ -197,7 +197,7 @@ flowchart TD
 | `ctx.likes` | 点赞账本 | 个性化推荐 |
 | `ctx.memory` | `core/memory.py :: Memory` | 长期记忆；`profile()` 取用户画像、`recall/remember` 存追踪订阅与检查点 |
 
-> **一处必须澄清的写法**：早期稿本记作 `ctx.vdb`，但代码中**不存在**该属性（全仓 `grep -rn "vdb"` 零命中）；真实句柄是 `services/state.py:170` 创建的 `ctx.collection`（`services/rag.py:231 dense_search` 即经它查询）。同理，追踪的订阅表与检查点也不是 `ctx` 直接属性，而是存在 `ctx.memory` 的 kv 中（键 `track_subscriptions` / `track_seen`，`services/track.py:13-14`）。
+> **一处必须澄清的写法**：早期稿本记作 `ctx.vdb`，但代码中**不存在**该属性（全仓 `grep -rn "vdb"` 零命中）；真实句柄是 `services/state.py:170` 创建的 `ctx.collection`（`services/rag.py:233 dense_search` 即经它查询）。同理，追踪的订阅表与检查点也不是 `ctx` 直接属性，而是存在 `ctx.memory` 的 kv 中（键 `track_subscriptions` / `track_seen`，`services/track.py:13-14`）。
 
 ## 3.4 界面与导航
 
@@ -264,10 +264,10 @@ flowchart TD
 
 | 项 | 结论 |
 |---|---|
-| 选了什么 | 扫描页渲染为 PNG（zoom=2.0）→ base64 → 视觉模型，prompt 要求"按阅读顺序输出、公式转 LaTeX、表格转 Markdown"（`services/parsing.py:383 ocr_page_text`） |
+| 选了什么 | 扫描页渲染为 PNG（zoom=2.0）→ base64 → 视觉模型，prompt 要求"按阅读顺序输出、公式转 LaTeX、表格转 Markdown"（`services/parsing.py:415 ocr_page_text`） |
 | 为什么选 | ①**零额外依赖**：避开 PaddleOCR / Tesseract 的本机安装、语言包与 Windows 环境变量配置；②**理解优于识别**：同一条链路同时还原版面、表格结构与数学公式，产出可直接入 RAG 的结构化文本；③成本：按页计费，长篇扫描件可只跑需要的页 |
 | 放弃了什么 / 代价 |  离线 / 无 Key 环境下没有本地兜底 OCR；单页受 90s 调用超时与 token 成本约束 ；代价： 无可用 Key 时扫描件不能被识别  |
-| 如何对冲 | `services/parsing.py:368 ocr_supported` 在调用前判定"是否有视觉模型 + Key 长度 ≥20 + 可 ASCII 编码"，不可用即直跳；同时 `services/parsing.py:111 is_ocr_error_text` 把 OCR 占位符文本判定为失败页，禁止空扫描件冒充正文入库。**实测**：15 页扫描件从"逐页重试网络 140.06s 且把占位符当正文"变为"0.63s 直接判定 + `commit` 抛 ValueError 拒绝入库" |
+| 如何对冲 | `services/parsing.py:400 ocr_supported` 在调用前判定"是否有视觉模型 + Key 长度 ≥20 + 可 ASCII 编码"，不可用即直跳；同时 `services/parsing.py:137 is_ocr_error_text` 把 OCR 占位符文本判定为失败页，禁止空扫描件冒充正文入库。**实测**：15 页扫描件从"逐页重试网络 140.06s 且把占位符当正文"变为"0.63s 直接判定 + `commit` 抛 ValueError 拒绝入库" |
 
 **Round 7/8 首次真实 API 实测（官方测试用例 A，此前从未实测通过）**
 
@@ -304,7 +304,7 @@ flowchart TD
 | 项 | 结论 |
 |---|---|
 | 选了什么 | `networkx`（`services/graph.py:19 import networkx as nx`）计算 PageRank / 入度 / 介数 / 特征向量中心性与社区结构 |
-| 为什么选 | ①**零部署成本**：不引入 C 扩展或图数据库服务；②**算法齐全且可控**：每类中心性单独包异常回退，社区发现可做 greedy_modularity → louvain → 弱连通分量三级降级（`_communities@services/graph.py:599`）；③可解释性好："图谱结构明细"直接取自 nx 计算结果而非 LLM 生成 |
+| 为什么选 | ①**零部署成本**：不引入 C 扩展或图数据库服务；②**算法齐全且可控**：每类中心性单独包异常回退，社区发现可做 greedy_modularity → louvain → 弱连通分量三级降级（`_communities@services/graph.py:602`）；③可解释性好："图谱结构明细"直接取自 nx 计算结果而非 LLM 生成 |
 | 放弃了什么 / 代价 |  igraph / graph-tool 在十万节点级的性能；Neo4j 的图查询语言与持久化 ；代价： 节点规模上万时退化明显  |
 | 如何对冲 | 本场景引用图规模为数十至数百节点（官方数据集最多 3 篇文献 / 133 chunks），完全在 nx 舒适区；未来万级节点可替换内核，`services/graph.py` 的接口不变 |
 
@@ -321,7 +321,7 @@ flowchart TD
 
 ### 4.2.1 统一 LLM 调用层（`core/llm.py`）
 
-业务代码（`core/ services/ tools/ ui/`）内 `client.chat.completions.create` 仅 **2 处运行时调用点**：`chat.completions.create@core/llm.py:489`（`LLMClient._create`，同步）与 `chat.completions.create@core/llm.py:555`（`LLMClient.stream`，流式）；`dist/` 构建产物、`version_history/` 历史版本、`chat.completions.create@scripts/_degrade_drill_api.py:337`（演练脚本 docstring）均不在运行链路：**调用层之外零裸调用**。对外一切经两处入口：`chat@core/llm.py:511`（同步）与 `stream@core/llm.py:531`（流式）；视觉调用与 JSON 调用走 `call_llm_with_retry@core/llm.py:652` + `parse_json@core/llm.py:743`（兼容 ```json 围栏、围栏被截断、噪声文本、LaTeX 单反斜杠这类非法转义，以及数组未闭合的截断输出）。
+业务代码（`core/ services/ tools/ ui/`）内 `client.chat.completions.create` 仅 **2 处运行时调用点**：`chat.completions.create@core/llm.py:489`（`LLMClient._create`，同步）与 `chat.completions.create@core/llm.py:489`（`LLMClient.stream`，流式）；`dist/` 构建产物、`version_history/` 历史版本、`chat.completions.create@scripts/_degrade_drill_api.py:173`（演练脚本 docstring）均不在运行链路：**调用层之外零裸调用**。对外一切经两处入口：`chat@core/llm.py:511`（同步）与 `stream@core/llm.py:531`（流式）；视觉调用与 JSON 调用走 `call_llm_with_retry@core/llm.py:652` + `parse_json@core/llm.py:743`（兼容 ```json 围栏、围栏被截断、噪声文本、LaTeX 单反斜杠这类非法转义，以及数组未闭合的截断输出）。
 
 - **重试与容错**：`RETRY_BACKOFF = (1.5, 3.0, 4.5)`（`core/llm.py:42`）集中管理，SDK 自带重试置 0（`core/llm.py:43 SDK_MAX_RETRIES = 0`），避免 3×3 叠加放大；第 4 次仍失败 → 把失败明细 append 到 `storage/llm_failures.log`（字段含 `ts / error_type / model / caller / n_messages / messages_preview(前2000字)`）→ **返回结构化伪响应而非抛异常**。
 - **Provider 切换**：侧边栏选 Provider/填 Key → 写回 `ctx.llm`，全服务层无感知。
@@ -333,7 +333,7 @@ flowchart TD
 
 ### 4.2.3 Function Calling 闭环（Agent）
 
-`core/agent.py:414 run()` → `core/router.py:104 route()` 选专家（LLM 不可用时 `keyword_route@core/router.py:85` 兜底）→ 按 `EXPERTS@core/router.py:22` 白名单过滤 `registry.schemas()` → `llm.chat(tools=schema, tool_choice="auto")` → 解析 tool_calls → `reg.execute(name, args, ctx)` 逐个执行 → 结果以 `role=tool` 回灌 → 循环至最终答案（`AGENT_MAX_ITERS=8`）；全过程写入 `core/trace.py`，在「Agent 总助手」页实时显示"思考—工具—观察"时间线。
+`core/agent.py:434 run()` → `core/router.py:104 route()` 选专家（LLM 不可用时 `keyword_route@core/router.py:85` 兜底）→ 按 `EXPERTS@core/router.py:22` 白名单过滤 `registry.schemas()` → `llm.chat(tools=schema, tool_choice="auto")` → 解析 tool_calls → `reg.execute(name, args, ctx)` 逐个执行 → 结果以 `role=tool` 回灌 → 循环至最终答案（`AGENT_MAX_ITERS=8`）；全过程写入 `core/trace.py`，在「Agent 总助手」页实时显示"思考—工具—观察"时间线。
 
 6 个专家为 qa / search / graph / writing / reading / parsing（22 个工具全部接入至少一个白名单，无孤岛）。
 
@@ -353,7 +353,7 @@ flowchart TD
 
 ### 4.2.6 检索集成（`services/state.py` + `services/rag.py`）
 
-统一上下文 `ctx` 同时持有 **Chroma（Dense）** 与 **BM25Plus（Sparse）** 两个句柄：`ctx.collection`（`services/state.py:170`）负责嵌入检索、`ctx.bm25`（`services/state.py:221 _build_bm25`）负责词面检索，由 `services/rag.py` 编排"查询扩展 → 双路召回 → `services/rag.py:258 rrf_fuse`（c=60）→ 上下文编号"。任何要用检索的服务（问答页 / 图谱 / Agent 工具 `search_literature`）都复用同一份索引与参数，**不存在两处口径不一致**。
+统一上下文 `ctx` 同时持有 **Chroma（Dense）** 与 **BM25Plus（Sparse）** 两个句柄：`ctx.collection`（`services/state.py:170`）负责嵌入检索、`ctx.bm25`（`services/state.py:221 _build_bm25`）负责词面检索，由 `services/rag.py` 编排"查询扩展 → 双路召回 → `services/rag.py:260 rrf_fuse`（c=60）→ 上下文编号"。任何要用检索的服务（问答页 / 图谱 / Agent 工具 `search_literature`）都复用同一份索引与参数，**不存在两处口径不一致**。
 
 ## 4.3 优化策略
 
@@ -373,9 +373,9 @@ flowchart TD
 ### 4.3.2 检索优化：查询扩展 + 双路召回 + RRF 融合
 
 1. **查询扩展**（`services/query_expansion.py`）：中文提问先由 LLM 扩出英文 / 同义词 / 缩写多个变体，LLM 不可用时退回内置词表，解决"中文问英文文献"的跨语言失配。
-2. **Dense 路取各变体最大分**（消费点 `services/rag.py:449` 与 `services/rag.py:604`，上限 `services/rag.py:48 MAX_VARIANT_DENSE = 5` 个变体，含原查询），缓解单一中文查询对英文 embedding 的低余弦。
+2. **Dense 路取各变体最大分**（消费点 `services/rag.py:451` 与 `services/rag.py:606`，上限 `services/rag.py:48 MAX_VARIANT_DENSE = 5` 个变体，含原查询），缓解单一中文查询对英文 embedding 的低余弦。
 3. **Sparse 路 BM25Plus 并行**（`SPARSE_K = 12`）：锁定"超参数 / 型号 / BLEU 值"这类词面精确答案。
-4. **RRF 无参融合**（`services/rag.py:258 rrf_fuse`，常数 c=60）：不比较两路的分数量纲，直接融合排名，避免手工加权漂移。
+4. **RRF 无参融合**（`services/rag.py:260 rrf_fuse`，常数 c=60）：不比较两路的分数量纲，直接融合排名，避免手工加权漂移。
 5. **可选 LLM 重排**：失败时静默回退 RRF 结果，不影响可用性。
 6. **多篇对比防饿死**：`retrieve_per_paper` 每篇保底 3 条 chunk，`build_grouped_context` 输出【Pn-m】分组角标。
 
@@ -391,7 +391,7 @@ flowchart TD
 
 ### 4.3.4 版面判定优化：双栏误判 19.1% → 0%
 
-朴素"中线二分"会把长正文行横跨中线的单栏论文误判成双栏。优化后的 `_detect_two_columns`（`services/parsing.py:196`）要求 4 条必要条件同时成立，其中**"横跨 split_x 否决"**（`services/parsing.py:263-268`，阈值 `_COLUMN_STRADDLE_MIN_OVERLAP@services/parsing.py:18`）对**全部文本块生效，包括已被剔除出候选集的宽块**：旧实现正是漏检这些宽块才误判；另一处是 `_gutter_free_ratio`（`services/parsing.py:175`）沿 y 采样统计中缝空白带占比。
+朴素"中线二分"会把长正文行横跨中线的单栏论文误判成双栏。优化后的 `_detect_two_columns`（`services/parsing.py:228`）要求 4 条必要条件同时成立，其中**"横跨 split_x 否决"**（`services/parsing.py:299`，阈值 `_COLUMN_STRADDLE_MIN_OVERLAP@services/parsing.py:18`）对**全部文本块生效，包括已被剔除出候选集的宽块**：旧实现正是漏检这些宽块才误判；另一处是 `_gutter_free_ratio`（`services/parsing.py:207`）沿 y 采样统计中缝空白带占比。
 
 **实测**：1111 页单栏语料误判率 **19.1% → 0%**，同时真双栏论文（BERT）正文页 10/10 仍被正确识别（没有用"永远判单栏"换取指标）。
 
@@ -399,7 +399,7 @@ flowchart TD
 
 - **被引数两级缓存**：按归一化标题缓存结果（`services/citation_quality.py:72 _CACHE`）+ 标题归一化结果缓存（`services/citation_quality.py:73 _TITLE_CACHE`），重复评估同一篇文献不再重复打三次 API。
 - **三级降级**：OpenAlex → Semantic Scholar → Crossref（`services/citation_quality.py:689 _LOOKUPS`），任一被限流即切换并显式打 `low_confidence` + 口径说明；选优策略改为"高置信标题匹配内取被引数最大"（`services/citation_quality.py:472 _pick_best`），修复了"同名噪声记录靠年份加成反超正主"：AlexNet 被引数 **760 → 108512**，与真值一致。
-- **OCR 前置判定**：`services/parsing.py:368 ocr_supported` 在无可用视觉 Key 时不再逐页重试网络，15 页扫描件耗时 **140.06s → 0.63s**。
+- **OCR 前置判定**：`services/parsing.py:400 ocr_supported` 在无可用视觉 Key 时不再逐页重试网络，15 页扫描件耗时 **140.06s → 0.63s**。
 - **GitHub 限流降级**：未认证 60 次/小时，限流时返回"因限流不做推测性评级"而非编造星级。
 - **完整降级矩阵见 4.7**：8 类外部依赖全部有确定行为，且每一类都在 UI 上说明"发生了什么 + 可能原因 + 怎么办"。
 
@@ -411,7 +411,7 @@ flowchart TD
 
 ## 4.4 RAG 检索设计（`services/rag.py` + `services/query_expansion.py`）
 
-要点：①扩展变体在 dense 路取**各变体最大分**，缓解中文查询对英文 embedding 的低余弦；②`annotate_paragraphs`（`services/rag.py:399`）为每条来源补页内段号；③多篇对比走 `retrieve_per_paper`（`services/rag.py:666`，每篇保底 3 条，防止单篇饿死）+ `build_grouped_context`（`services/rag.py:722`，【P1-1】【P2-1】分组角标）。
+要点：①扩展变体在 dense 路取**各变体最大分**，缓解中文查询对英文 embedding 的低余弦；②`annotate_paragraphs`（`services/rag.py:401`）为每条来源补页内段号；③多篇对比走 `retrieve_per_paper`（`services/rag.py:668`，每篇保底 3 条，防止单篇饿死）+ `build_grouped_context`（`services/rag.py:724`，【P1-1】【P2-1】分组角标）。
 
 **检索参数一览**（切块与召回参数在 `CHUNK_SIZE@config.py:160`（DENSE_K/SPARSE_K/FINAL_K 见 `DENSE_K@config.py:162`），rag 自持阈值以 `RELEVANCE_FLOOR@services/rag.py:46` 为首）：
 
@@ -452,8 +452,8 @@ flowchart LR
 ## 4.5 Prompt 工程
 
 - **学术系统提示**（`core/guardrails.py:477 ACADEMIC_SYSTEM`）：约束"只依据资料、每条事实带【n】、资料不足时明说"；
-- **对比模式 prompt**（`services/rag.py:749 compare_messages`）：强制分论文陈述 + Markdown 对比表，且角标必须是【Pn-m】格式，否则校验不过触发修复；
-- **综述 prompt**（`services/graph.py:774 generate_review`）：注入社区簇代表/时间线/骨干边/PageRank Top，硬性约束"只用给出的论文与边、禁止引入库外文献"，并要求固定四个小标题；LLM 不可用时 `_deterministic_review`（`services/graph.py:716`）用图结构数据确定性生成同构 Markdown。**时间线按论文年份排序**（`services/graph.py:716 _deterministic_review`），元数据缺年份时明确输出"文献元数据中无可用年份，时间线维度不可得（**不做推断**）"，不存在"年份跨度粒度"这类阈值控制；
+- **对比模式 prompt**（`services/rag.py:763 compare_messages`）：强制分论文陈述 + Markdown 对比表，且角标必须是【Pn-m】格式，否则校验不过触发修复；
+- **综述 prompt**（`services/graph.py:777 generate_review`）：注入社区簇代表/时间线/骨干边/PageRank Top，硬性约束"只用给出的论文与边、禁止引入库外文献"，并要求固定四个小标题；LLM 不可用时 `_deterministic_review`（`services/graph.py:719`）用图结构数据确定性生成同构 Markdown。**时间线按论文年份排序**（`services/graph.py:719 _deterministic_review`），元数据缺年份时明确输出"文献元数据中无可用年份，时间线维度不可得（**不做推断**）"，不存在"年份跨度粒度"这类阈值控制；
 - **写作强化 prompt**（`services/writing.py:1121 _outline_prompt`）：注入白名单后**明令禁止模型自行输出 References 章节**（强约束版追加"宁可不引也不编造"）。Round 8 教训：只要 References 的产出权还在模型手里，偷懒概率就无法靠措辞消除，最终靠确定性拼接解决（见 4.6 / 第 9 章）。
 - **Caption prompt**（`services/writing.py:1795 figure_caption`）：整段注入"关键数值事实（必须真实引用其中的数字，禁止编造未出现的数字）"。
 
@@ -462,7 +462,7 @@ flowchart LR
 ## 4.6 抗幻觉机制（核心卖点，四道防线）
 
 > 与 4.3.1 的关系：4.3.1 从"优化策略"角度列出四道防线的参数与实测效果，本节给出完整实现链路与失败路径。
-> **防线零（前置）**：在四道防线之前还有一道"范围锁定"：`services/rag.py:513 retrieve(source_filter=...)` 可把检索域锁死在用户指定的单篇（锁定时先把召回面放大到 `final_k×3` 再过滤，见 `:520-523`；单来源池不截断，见 `:290`），从源头消除"用 A 论文的细节答 B 论文的提问"这类跨文献串引。
+> **防线零（前置）**：在四道防线之前还有一道"范围锁定"：`services/rag.py:515 retrieve(source_filter=...)` 可把检索域锁死在用户指定的单篇（锁定时先把召回面放大到 `final_k×3` 再过滤，见 `services/rag.py:536-540`；单来源池不截断，见 `services/rag.py:304`），从源头消除"用 A 论文的细节答 B 论文的提问"这类跨文献串引。
 
 ### 4.6.0 四道防线总流程图
 
@@ -488,7 +488,7 @@ flowchart TD
 
 ### 防线一：拒答闸门（检索侧）
 
-`services/rag.py:837-852`：top chunk 合成相关度（0.5×向量余弦各变体最大值 + 0.5×BM25 归一，`services/rag.py:435 score_sources`）低于 `services/rag.py:46 RELEVANCE_FLOOR = 0.35` 时**直接拒答、0 次 LLM 调用**，经 `services/rag.py:779 _refuse` 回传候选片段供人工核对。
+`services/rag.py:837-852`：top chunk 合成相关度（0.5×向量余弦各变体最大值 + 0.5×BM25 归一，`services/rag.py:437 score_sources`）低于 `services/rag.py:46 RELEVANCE_FLOOR = 0.35` 时**直接拒答、0 次 LLM 调用**，经 `services/rag.py:794 _refuse` 回传候选片段供人工核对。
 
 实测：无关问题（量子纠缠查询）`top_score=0.1820 → 拒答，LLM 调用次数=0`；相关问题 `0.7422 → 放行`。拒答文案为固定诚实话术："未在文献库中找到可靠依据，为避免幻觉我不作答。"（`core/guardrails.py:44 REFUSAL_TEXT`）；`0.1820`/`0.7422` 见评审沙箱 `top_score@资料/复盘/round2_judgeA_compliance.md:224`、`:226`）
 
@@ -508,7 +508,7 @@ flowchart TD
 
 ### 防线三：修复环（自动改写，上限 1 次）
 
-`answer@services/rag.py:789` 内的修复环（上限 `MAX_REPAIR@services/rag.py:47` = 1 次）：校验失败时，把原答案 + 修正指令（"确保每条事实都带有效角标且角标指向的资料确实包含该事实；删除资料中没有依据的内容"）追加进对话，以 `temperature=0.0` 重生成一次（重生成调用点 `services/rag.py:885`），再校验；`MAX_REPAIR=1` 保证不死循环、可控成本（实测一次完整修复共 2 次 LLM 调用）。修复后仍有问题则以醒目 warning 逐条展示，**宁可明示也不静默**。
+`answer@services/rag.py:804` 内的修复环（上限 `MAX_REPAIR@services/rag.py:47` = 1 次）：校验失败时，把原答案 + 修正指令（"确保每条事实都带有效角标且角标指向的资料确实包含该事实；删除资料中没有依据的内容"）追加进对话，以 `temperature=0.0` 重生成一次（重生成调用点 `services/rag.py:900`），再校验；`MAX_REPAIR=1` 保证不死循环、可控成本（实测一次完整修复共 2 次 LLM 调用）。修复后仍有问题则以醒目 warning 逐条展示，**宁可明示也不静默**。
 
 ### 防线四：References 白名单（写作侧）
 
@@ -561,7 +561,7 @@ Round 7 首次接真实 Key 时，这一"核心卖点"在实测中当场崩掉�
 
 **为什么旧校验器没拦住占位符**：占位行 `[1-40] (…)` 既不匹配 `^\[(\d{1,4})\]\s*`、也不以项目符号开头，被整行忽略 → 解析出 **0 条** → 相似度循环一次都没进 → `ok=True`。**缺 Detection，不是阈值松。**
 
-反向验证：把 `_llm_text` 打桩成含 `[Placeholder]`/`TODO` 的垃圾输出，管线仍产出干净文本（故障注入，`round8_fixR6_references.md` §4.4），证明修的是管线结构而非运气。UI 侧 `_render_reference_provenance`（`_render_reference_provenance@ui/page_writing.py:426`）把 40 条摊平成表格，让"没有编造空间"在界面上可被逐条核对。
+反向验证：把 `_llm_text` 打桩成含 `[Placeholder]`/`TODO` 的垃圾输出，管线仍产出干净文本（故障注入，`round8_fixR6_references.md` §4.4），证明修的是管线结构而非运气。UI 侧 `_render_reference_provenance`（`_render_reference_provenance@ui/page_writing.py:431`）把 40 条摊平成表格，让"没有编造空间"在界面上可被逐条核对。
 
 ### 执行侧防护（Agent 工具）
 
@@ -606,9 +606,9 @@ Python 工具执行前经 `core/sandbox.py:27 validate_code` AST 白名单（num
 
 本图为「上传与解析」页签（上传即解析：元数据与排版识别结果以 JSON 展开，可直接复核）；语义去重与版本管理见「版本差异」页签，双栏判定实测见 4.3.4。
 
-上传即自动解析入库：分批（20 页/批）解析建块 + 内容级语义去重 + 版本识别。**双栏判定**是本轮重点修复项：`_detect_two_columns@services/parsing.py:196` 现在要求 4 条必要条件同时满足：两侧块数 ≥3、横跨否决（任何块横跨候选分栏线每侧重叠 >5pt 即判单栏，`_COLUMN_STRADDLE_MIN_OVERLAP@services/parsing.py:18` 判据落点 `services/parsing.py:18`）、竖直空白带占比 >0.6、栏宽平衡 ≥0.3。实测单栏语料 1111 页误判率从 19.1% 降至 **0%**，真双栏 BERT 正文页 10/10 正确识别。
+上传即自动解析入库：分批（20 页/批）解析建块 + 内容级语义去重 + 版本识别。**双栏判定**是本轮重点修复项：`_detect_two_columns@services/parsing.py:228` 现在要求 4 条必要条件同时满足：两侧块数 ≥3、横跨否决（任何块横跨候选分栏线每侧重叠 >5pt 即判单栏，`_COLUMN_STRADDLE_MIN_OVERLAP@services/parsing.py:18` 判据落点 `services/parsing.py:18`）、竖直空白带占比 >0.6、栏宽平衡 ≥0.3。实测单栏语料 1111 页误判率从 19.1% 降至 **0%**，真双栏 BERT 正文页 10/10 正确识别。
 
-**长文档工程化**（`services/library.py:646 prepare_pdf`）：541 页《Understanding Deep Learning》官方实测 **537 页成功提取 / 25.32s（46.8ms/页）/ 0 失败页**；4 个无原生文本层的空白页不计入失败页，`failed_pages = 0`。注入挂死页时单页 30s 超时线程跳过，其余页照常入库。**幽灵文献拦截**（`_validate_prepared :206`）：损坏/加密/0 页/成功页 <70% 的 PDF 一律拒绝入库，commit 双保险（`:888 commit`），24/24 拦截用例通过。
+**长文档工程化**（`services/library.py:672 prepare_pdf`）：541 页《Understanding Deep Learning》官方实测 **537 页成功提取 / 25.32s（46.8ms/页）/ 0 失败页**；4 个无原生文本层的空白页不计入失败页，`failed_pages = 0`。注入挂死页时单页 30s 超时线程跳过，其余页照常入库。**幽灵文献拦截**（`_validate_prepared@services/library.py:597`）：损坏/加密/0 页/成功页 <70% 的 PDF 一律拒绝入库，commit 双保险（`services/library.py:920 commit`），24/24 拦截用例通过。
 
 细粒度解析区提供：标题树（书签优先，无书签走字号/编号推断）、表格抽取、插图↔图注关联展示、公式 LaTeX 提取、结构化参考文献。扫描件（`1706.03762v1_img.pdf`）自动判定并走多模态 OCR（整页转 PNG + vision 模型，prompt 要求按阅读顺序、公式转 LaTeX、表格转 Markdown），**Round 7/8 首次真实实测**：前 3 页原生文本 0 字符 → `detect_scanned=True`，单页 OCR **2833 字符 / 9.3s**，词级准确率 93.9% / 召回 98.5%（详见 4.1.2）。
 
@@ -618,7 +618,7 @@ Python 工具执行前经 `core/sandbox.py:27 validate_code` AST 白名单（num
 
 ![问答与溯源页](截图/p2.png)
 
-问答页把第 4.6 节的四道防线完整暴露给用户：每条答案带【n】角标；溯源卡片（`anchor_card@ui/page_qa.py:134`）含可点击页码徽章（页内锚点）、相关度分数、页内段号、可折叠原文片段（前 200 字），以及"📖 打开阅读页"跨页跳转（session_state `qa_jump_page` + query_params 双通道，消费端 `_consume_qa_jump@ui/page_reading.py:892`）；调试区展示查询变体、dense/sparse 分量、修复次数。多篇对比勾选 2–5 篇后按【Pn-m】分组角标输出分论文陈述 + 对比表。
+问答页把第 4.6 节的四道防线完整暴露给用户：每条答案带【n】角标；溯源卡片（`anchor_card@ui/page_qa.py:134`）含可点击页码徽章（页内锚点）、相关度分数、页内段号、可折叠原文片段（前 200 字），以及"📖 打开阅读页"跨页跳转（session_state `qa_jump_page` + query_params 双通道，消费端 `_consume_qa_jump@ui/page_reading.py:893`）；调试区展示查询变体、dense/sparse 分量、修复次数。多篇对比勾选 2–5 篇后按【Pn-m】分组角标输出分论文陈述 + 对比表。
 
 **Round 7/8 真实 API 实测：赛题原文点名的三类细粒度问题**（素材 `论文样本/1706.03762v7.pdf`，期望值全部取自论文正文真值）：
 
@@ -654,15 +654,15 @@ Python 工具执行前经 `core/sandbox.py:27 validate_code` AST 白名单（num
 | 2 | 退避 2s→5s 递增 + 总预算 20s，结果持久化可复追 | mock 压测 **6/6 PASS**；三级全 429 时冷调用 16.81s 仍在预算内返回 `None`；缓存命中 **9.24s → 0.0000s**、新增网络调用 0 |
 | 3 | 疑似异篇的被引数不归属本篇、不计分 | 相似度 0.88 → 打 `title_attribution_unconfirmed=True`，计分字段置 `None` 并写明"其被引数 55 **不计入本篇**" |
 
-**Round 8 补修的一处"平行出口"泄漏**（`_external_citation_trust@services/graph.py:350`）：上述诚实标注原本只被 `assess_reference` 读取，另一消费者 `detect_frontier` 只检查 `isinstance(count, int)`，导致错配的 55 次既进加权分数又被写成"外部真实被引"直达 UI。修复后不可信时**不写 `comps["external"]` 且写中性表述"该维度不计分、按剩余维度归一化"**。实测前沿分 **14.3 → 3.3**（脏数据不再给虚高热度），BERT 侧 59.4 → 59.6 微升，**既不因脏数据加分、也不因没有数据扣分**。
+**Round 8 补修的一处"平行出口"泄漏**（`_external_citation_trust@services/graph.py:353`）：上述诚实标注原本只被 `assess_reference` 读取，另一消费者 `detect_frontier` 只检查 `isinstance(count, int)`，导致错配的 55 次既进加权分数又被写成"外部真实被引"直达 UI。修复后不可信时**不写 `comps["external"]` 且写中性表述"该维度不计分、按剩余维度归一化"**。实测前沿分 **14.3 → 3.3**（脏数据不再给虚高热度），BERT 侧 59.4 → 59.6 微升，**既不因脏数据加分、也不因没有数据扣分**。
 
-**定时追踪**：单篇 `track_arxiv` + 主题 `track_topic`（`track.py:57`，last-seen 检查点增量），已接入 Agent 工具白名单（`track_arxiv@core/router.py:26`/`track_topic@core/router.py:30`），也提供页面按钮与 `scripts/watch_daemon.py` 守护进程两种使用方式。**GitHub 复现性**（`github_repo_info@services/extern.py:162`）：stars/forks/license/最近推送/archived 真实指标 + 可解释加权评级，限流时明示"不做推测性评级"。
+**定时追踪**：单篇 `track_arxiv` + 主题 `track_topic`（`track.py:57`，last-seen 检查点增量），已接入 Agent 工具白名单（`track_arxiv@core/router.py:26`/`track_topic@core/router.py:26`），也提供页面按钮与 `scripts/watch_daemon.py` 守护进程两种使用方式。**GitHub 复现性**（`github_repo_info@services/extern.py:162`）：stars/forks/license/最近推送/archived 真实指标 + 可解释加权评级，限流时明示"不做推测性评级"。
 
 ## 5.5 引用图谱与综述（模块④）
 
 ![引用图谱页](截图/p4.png)
 
-建图（`build_graph@services/graph.py:201`）从 PDF References 段定位真实引用（IDF 稀有度倒排候选 + 向量语义兜底防"缩写标题"丢边）；`analyze`（`analyze@services/graph.py:271`）计算 PageRank/入度/介数/特征向量（逐项异常回退）；基石 = 入度×PageRank 前 30%；**前沿识别** `detect_frontier`（`detect_frontier@services/graph.py:384`）五维打分（本地入度低 0.25 / 时间新近 0.20 / 高出度 0.15 / 跨学科向量距离 0.25 / 外部真实被引 0.15），孤立噪声节点显式排除，缺失维度权重归一化不误杀。**图谱驱动综述**：社区发现聚簇（greedy_modularity → louvain → 弱连通分量三级降级，`services/graph.py:599 _communities`）+ 时间脉络 + 骨干边注入 prompt，四段式输出（研究脉络/主要方向/关键基石/分歧与展望），文末附"图谱结构明细（networkx 计算所得，非 LLM 生成）"供核查。**Future Work 判定**走引用图 1/2 跳可达性 + 关键词命中数 + 时间线（`_future_status@services/graph.py:950`／`explore_future_structured@services/graph.py:990`／`explore_future@services/graph.py:1033`），输出"已解决/存疑/开放"三态与证据。**Round 7/8 真实 API 实测结果**：
+建图（`build_graph@services/graph.py:201`）从 PDF References 段定位真实引用（IDF 稀有度倒排候选 + 向量语义兜底防"缩写标题"丢边）；`analyze`（`analyze@services/graph.py:274`）计算 PageRank/入度/介数/特征向量（逐项异常回退）；基石 = 入度×PageRank 前 30%；**前沿识别** `detect_frontier`（`detect_frontier@services/graph.py:387`）五维打分（本地入度低 0.25 / 时间新近 0.20 / 高出度 0.15 / 跨学科向量距离 0.25 / 外部真实被引 0.15），孤立噪声节点显式排除，缺失维度权重归一化不误杀。**图谱驱动综述**：社区发现聚簇（greedy_modularity → louvain → 弱连通分量三级降级，`services/graph.py:602 _communities`）+ 时间脉络 + 骨干边注入 prompt，四段式输出（研究脉络/主要方向/关键基石/分歧与展望），文末附"图谱结构明细（networkx 计算所得，非 LLM 生成）"供核查。**Future Work 判定**走引用图 1/2 跳可达性 + 关键词命中数 + 时间线（`_future_status@services/graph.py:953`／`explore_future_structured@services/graph.py:994`／`explore_future@services/graph.py:1037`），输出"已解决/存疑/开放"三态与证据。**Round 7/8 真实 API 实测结果**：
 
 | 能力 | 实测结果 |
 |---|---|
@@ -670,7 +670,7 @@ Python 工具执行前经 `core/sandbox.py:27 validate_code` AST 白名单（num
 | 图谱驱动综述 | **1928 字**，含真实年份 **2017 / 2018**（不再退化为"无年份无法描述"）；杠杆是 `_node_year` 支持 arXiv YYMM 回退（`1706.03762`→2017、`1810.04805`→2018，含旧格式 `math.GT/0309136`→2003；20 例边界用例 17 例通过） |
 | Future Work 判定 | 抽出 **2 条**，状态 `['存疑', '已解决']`，**有效状态 2/2**（Round 7 原始断言 `n_fw >= 0` 恒真、抽 0 条也 PASS，Round 8 已收紧为"条数 >0 且每条状态 ∈ {已解决/存疑/开放}"） |
 
-> **规模实证更新（2026-12）**：赛题要求"针对**批量文献（如 20 篇）**的引用图谱挖掘"。早期只用 `论文样本/` 5 文件（Transformer 三版 + BERT + 教材章节），版本合并后仅 2 个节点 / 1 条边、社区发现退化为单簇、`bridges` 恒为 0，确实不证明规模能力。现已新增 16 篇 Transformer 演进线真实引用语料（`services/demo_corpus.py`），一键加载后共 **22 篇**，版本合并建出 **18 节点 / 58 条真实引用边 / 多社区簇**：社区发现返回多个主题簇、PageRank 的基石论文识别有真实多簇依据、`bridges`（跨簇边）在真实图上已被执行到。诚实边界：语料为 arXiv 公开预印本的浓缩文本，非 22 份完整 PDF 的端到端解析复现；节点仍由 `add_node@services/graph.py:242` 按引用边添加（教材章节等无引用关系的文献不入图）。超大规模（n=40）性能仍以 `scripts/bench_graph.py` 实测为准。
+> **规模实证更新（2026-12）**：赛题要求"针对**批量文献（如 20 篇）**的引用图谱挖掘"。早期只用 `论文样本/` 5 文件（Transformer 三版 + BERT + 教材章节），版本合并后仅 2 个节点 / 1 条边、社区发现退化为单簇、`bridges` 恒为 0，确实不证明规模能力。现已新增 16 篇 Transformer 演进线真实引用语料（`services/demo_corpus.py`），一键加载后共 **22 篇**，版本合并建出 **18 节点 / 58 条真实引用边 / 多社区簇**：社区发现返回多个主题簇、PageRank 的基石论文识别有真实多簇依据、`bridges`（跨簇边）在真实图上已被执行到。诚实边界：语料为 arXiv 公开预印本的浓缩文本，非 22 份完整 PDF 的端到端解析复现；节点仍由 `add_node@services/graph.py:217` 按引用边添加（教材章节等无引用关系的文献不入图）。超大规模（n=40）性能仍以 `scripts/bench_graph.py` 实测为准。
 
 演示兜底：无真实引用边时"🎭 演示模式示意图谱"（`_build_demo@ui/page_graph.py:97`）以向量相似度建图并**页面顶部明示非真实引用关系**。
 
@@ -678,7 +678,7 @@ Python 工具执行前经 `core/sandbox.py:27 validate_code` AST 白名单（num
 
 ![写作辅助页](截图/p5.png)
 
-四大能力：①**无幻觉框架**（4.6 防线四），Round 8 真实 API 实测：References **40 条与白名单逐字一致 40/40**、占位串 **0 处**、输出 **14364 字**、耗时 **44.6s**（修复前是 4515 字但整章占位符、139.3s）；UI 侧新增 `_render_reference_provenance`（`_render_reference_provenance@ui/page_writing.py:426`）把 40 条逐条摊平成表格（作者/标题/年份/出处/来路 PDF），使"无编造空间"可被逐条核对；②**拓扑图**：Mermaid 前端渲染、TikZ 编译（检测 tectonic/pdflatex/xelatex/lualatex，编译产物经 PyMuPDF 转 PNG 展示；无编译器时展示源码 + Overleaf/tikz.dev 链接；**当前部署镜像未装 TeX，实测即走此降级路径**）、Graphviz 三级降级（graphviz 包+dot → matplotlib+networkx → 纯标准库 DOT→SVG 分层布局 `services/wcopilot_dotrender.py`，界面明示"降级渲染（等价拓扑图）"）；③**CSV→图表**：列类型自动分类、最多 3 张推荐图（每张带中文推荐依据）、数值事实（min/max/趋势/Pearson r）注入 Caption prompt 且生成后校验必须含真实数字；④**中英学术互译**。全部模型调用经统一重试入口，伪响应不会被当正文展示。
+四大能力：①**无幻觉框架**（4.6 防线四），Round 8 真实 API 实测：References **40 条与白名单逐字一致 40/40**、占位串 **0 处**、输出 **14364 字**、耗时 **44.6s**（修复前是 4515 字但整章占位符、139.3s）；UI 侧新增 `_render_reference_provenance`（`_render_reference_provenance@ui/page_writing.py:431`）把 40 条逐条摊平成表格（作者/标题/年份/出处/来路 PDF），使"无编造空间"可被逐条核对；②**拓扑图**：Mermaid 前端渲染、TikZ 编译（检测 tectonic/pdflatex/xelatex/lualatex，编译产物经 PyMuPDF 转 PNG 展示；无编译器时展示源码 + Overleaf/tikz.dev 链接；**当前部署镜像未装 TeX，实测即走此降级路径**）、Graphviz 三级降级（graphviz 包+dot → matplotlib+networkx → 纯标准库 DOT→SVG 分层布局 `services/wcopilot_dotrender.py`，界面明示"降级渲染（等价拓扑图）"）；③**CSV→图表**：列类型自动分类、最多 3 张推荐图（每张带中文推荐依据）、数值事实（min/max/趋势/Pearson r）注入 Caption prompt 且生成后校验必须含真实数字；④**中英学术互译**。全部模型调用经统一重试入口，伪响应不会被当正文展示。
 
 ---
 
@@ -688,7 +688,7 @@ Python 工具执行前经 `core/sandbox.py:27 validate_code` AST 白名单（num
 
 | 层 | 命令 | 本轮实测结果 |
 |---|---|---|
-| 单元测试 | `python -m unittest discover -s tests -v` | **264/264 OK** |
+| 单元测试 | `python -m unittest discover -s tests -v` | **293/293 OK** |
 | **AI 链路端到端实测（真实 Key）** | `python -u scripts/_verify_live_api.py` | **21/21 PASS**（严格化后的最新版本，原 19 条；分组：OCR / 细粒度问答 / 抗幻觉闸门 / 跨文献对比 / 写作 / 图谱 / 外部被引）。脚本自带"不污染 `storage/`"（跑在临时目录）与"Key 不可用即记 SKIP 不记 PASS"两条纪律 |
 | 离线端到端自检 | `python scripts/selftest.py` | 全链路冒烟通过（无需 Key） |
 | 官方数据集复跑 + 长文档专项 | `python scripts/_verify_official.py`（= A/B/C/D 四用例） | 扫描件离线降级 PASS；541 页 → **537 页提取 / 1305 chunks / 25.32s（解析 4.02s + 入库 21.30s）/ 峰值 RSS 893.1MB / 0 失败页 / 进度回调 11 次**；v1↔v7 去重 **0.963228**、完全改名仍命中 **1.000000**；3 篇连续入库 chunks 归属隔离（133 条，4.38s） |
@@ -745,12 +745,12 @@ docker compose down         # 停止
 |---|---|---|---|
 | 1 | 纯中文句引用一致性无法判定（判"跳过"而非"通过/可疑"） | `_anchor_tokens@core/guardrails.py:51` | 已在 UI 如实呈现；修复方案已写入 8.2 Roadmap |
 | 2 | `json_chat` 解析失败时抛 ValueError，违反"全入口不抛异常"承诺 | `core/llm.py` | 调用点均有外层 try/except 兜底，未发生崩溃；建议改返回 `{}` + `last_error` |
-| 3 | ~~含非 ASCII 字符的 API Key 在拼 HTTP 头时才失败、浪费 3 轮重试~~ → **已解除（Round 9）** | `_validate_api_key@core/llm.py:125` | 前置抛 `LLMConfigError`；`_validate_api_key@core/llm.py:440`（`__init__`）与 `_validate_api_key@core/llm.py:673`（`call_llm_with_retry`）均 try 捕获，不构造客户端、不重试 |
-| 4 | BM25 归一以当次最大值为基准，拒答阈值区分度有限 | `score_sources@services/rag.py:435` | 闸门功能成立（实测拒答 0 次 LLM 调用），区分度优化在 Roadmap |
-| 5 | `para_idx` 为估算值：跨页 chunk 与 150 字重叠导致段号漂移 | `annotate_paragraphs@services/rag.py:399` | 定位到页级精确、段级近似；根治方案见 Roadmap（chunk 不跨页 + 原生段落 bbox） |
+| 3 | ~~含非 ASCII 字符的 API Key 在拼 HTTP 头时才失败、浪费 3 轮重试~~ → **已解除（Round 9）** | `_validate_api_key@core/llm.py:125` | 前置抛 `LLMConfigError`；`_validate_api_key@core/llm.py:125`（`__init__`）与 `_validate_api_key@core/llm.py:125`（`call_llm_with_retry`）均 try 捕获，不构造客户端、不重试 |
+| 4 | BM25 归一以当次最大值为基准，拒答阈值区分度有限 | `score_sources@services/rag.py:437` | 闸门功能成立（实测拒答 0 次 LLM 调用），区分度优化在 Roadmap |
+| 5 | `para_idx` 为估算值：跨页 chunk 与 150 字重叠导致段号漂移 | `annotate_paragraphs@services/rag.py:401` | 定位到页级精确、段级近似；根治方案见 Roadmap（chunk 不跨页 + 原生段落 bbox） |
 | 6 | 部分启发式阈值在现有语料调优，异形排版可能保守回退 | 双栏判定/作者块识别 | 全部失败路径可回退且不崩溃 |
 | 7 | `t_run_python` 临时目录无 finally 清理（每次调用泄漏一个 `ai4s_code_*`） | `tools/definitions.py` | 量级小（KB 级/次），修复已列入待办 |
-| 8 | `commit()` 未清洗文件名（含 `/` 时建路径失败） | `services/library.py:894 commit` | 正常文件名不受影响；建议 `os.path.basename()` + 非法字符替换 |
+| 8 | `commit()` 未清洗文件名（含 `/` 时建路径失败） | `services/library.py:920 commit` | 正常文件名不受影响；建议 `os.path.basename()` + 非法字符替换 |
 | 9 | `st.components.v1.html` 已被 Streamlit 标记弃用 | `ui/common.py embed_html` | streamlit 1.63 正常工作；迁移 `st.iframe` 需回归高度自适应 JS |
 
 ## 6.6 质量过程：Round 1–12 评审与修复闭环
@@ -824,13 +824,13 @@ Round 7 是本项目的**分水岭**：此前 31 处 LLM 调用点从未真跑�
 | ③ 自主工具调用 | 22 个 Function Schema + 6 专家白名单路由 + ReAct 闭环 + AST 白名单沙箱 + arXiv/PubMed/Web 检索 + 定时追踪 + GitHub 复现性 | **22/22 工具全部接入专家白名单，无孤岛**；沙箱子进程 `timeout=25`；被引数三级降级与真值一致（AlexNet **108512**） |
 | ④ 图谱挖掘 | 真实引用关系建图 + PageRank/入度/介数/特征向量 + 社区发现（三级降级）+ frontier 五维打分 + 四段式综述 + Future Work 三态判定 | 综述 **1928 字**含真实年份 2017/2018；Future Work **2/2** 有效状态；前沿分 14.3→3.3。**2026-12 演示语料扩至 22 篇，版本合并后建出 18 节点 / 58 条真实引用边，覆盖赛题「20 篇批量」规模**（诚实边界：语料为 arXiv 公开预印本浓缩文本，非 22 份完整 PDF 端到端解析） |
 | ⑤ 学术 Copilot | 无幻觉 References 白名单写作、Mermaid/TikZ/Graphviz/Matplotlib 四类图、CSV 自动出图 + 数值事实注入 Caption、中英对照同步阅读、划词翻译、中文原位 PDF 输出 | References **40/40 与白名单逐字一致 / 0 处占位 / 14364 字 / 44.6s**（修复前：4515 字但整章占位符、139.3s）；引用↔参考文献双向跳转 **36/36 锚点、死链 0**；正文引用标记 **58 个**全部可反向回正文 |
-| ⑥ Agent 内核 | 任务规划 / 多专家路由（含关键词离线兜底）/ 长期记忆与画像 / 三层 Guardrails（注入检测·角标校验·密钥脱敏）/ Trace 思考可视化 | 9 页面 UI 冒烟 + 9 项故障注入 **exception=0**；单测 **264/264**、阅读页专项 **62/62**、AI 链路 **21/21 PASS** |
+| ⑥ Agent 内核 | 任务规划 / 多专家路由（含关键词离线兜底）/ 长期记忆与画像 / 三层 Guardrails（注入检测·角标校验·密钥脱敏）/ Trace 思考可视化 | 9 页面 UI 冒烟 + 9 项故障注入 **exception=0**；单测 **293/293**、阅读页专项 **62/62**、AI 链路 **21/21 PASS** |
 
 ### 8.1.2 工程规模
 
 - **代码**：39 个 Python 模块文件（core 10 / services 14 / tools 3 / ui 12）加 `app.py` 与 `config.py`；9 个交互页面；严格自上而下的四层依赖（`ui → services → core`、`tools → services`）。运行时数据集中在 `storage/`（路径由 `config.py` 定义为 `STORAGE_DIR` 并启动时自动建子目录）；另有 3 处直连落盘：`core/llm.py`（失败日志）、`services/citation_quality.py`（引用质量缓存）、`services/library.py`（上传目录与重建前备份）。
 - **能力面**：6 个专家、5 家可切换 Provider、7 张真实截图（`资料/截图/p0–p6`，一图一模块）。
-- **测试**：单元测试 264/264；UI 冒烟 9 页面 0 未捕获异常；阅读页专项 62/62；其余复跑脚本（官方四用例、图谱压测、截图重定向、桌面版校验）全部留在 `scripts/`（附录 A）。
+- **测试**：单元测试 293/293；UI 冒烟 9 页面 0 未捕获异常；阅读页专项 62/62；其余复跑脚本（官方四用例、图谱压测、截图重定向、桌面版校验）全部留在 `scripts/`（附录 A）。
 - **过程留痕**：`资料/复盘/` 下 Round 1–11 累计 **45 份**历史过程报告（含 `FINAL_SUMMARY.md`），Round 12 审计与部署报告 **13 份**，Round 13 **6 份**，均另列于附录 B。每份都交代了"改了哪些文件、实测数字是什么、哪些没修"。
 - **交付物**：技术文档（本文档）、README、演示视频脚本、在线演示部署指南、桌面版指南、团队信息与 Docker/桌面两条部署链路；另有答辩问答手册、录制工程化脚本、提交历史分析、一键复现包（`start.bat`/`start.sh`/`Dockerfile.quick`）与评委 FAQ。
 
@@ -910,7 +910,7 @@ Round 7 是本项目的**分水岭**：此前 31 处 LLM 调用点从未真跑�
 **现象**：初版写作 prompt 要求模型在同一份输出里既写正文、又照抄 40 条参考文献（白名单以 9322 字符注入）。模型没有照抄，而是用一行元指令替代整章：`# References` 之后只有 `[1-40] (List all the references according to the given numbers)`。原因不难理解：让它输出 ~9300 字符（≈2.6k tokens）近乎逐字重复的内容，偷懒是最优解。
 
 **调优的三步进退**：①prompt 加"必须逐字照抄、禁止改写、宁可不引也不编造"，无效；②加 Strict 强化约束版，仍可能再犯；③**最终认识到这不是 prompt 技巧问题而是架构问题**：只要这一节的产出权仍在模型手里，偷懒概率就永远 >0。改为 prompt 明确**禁止**输出 References，由 `build_references_section`（`services/writing.py:195 build_references_section`）确定性拼接。
-> 通用结论：prompt 调优只能提升"模型遵循指令的概率"，**不能把概率降到零**。当一个字段不允许出错（参考文献、页码、数值事实）时，正确做法是把它从生成链路里摘出来，而不是把 prompt 写得更狠。这条后来复用到图谱确定性综述（`_deterministic_review@services/graph.py:716`）：离线时用与注入 prompt 完全相同的数据生成同构输出，保证"有无 LLM，事实一致"。
+> 通用结论：prompt 调优只能提升"模型遵循指令的概率"，**不能把概率降到零**。当一个字段不允许出错（参考文献、页码、数值事实）时，正确做法是把它从生成链路里摘出来，而不是把 prompt 写得更狠。这条后来复用到图谱确定性综述（`_deterministic_review@services/graph.py:719`）：离线时用与注入 prompt 完全相同的数据生成同构输出，保证"有无 LLM，事实一致"。
 
 ### 经验二：抗幻觉的关键不在"prompt 里说不要编造"，而在生成后必须有可执行的 Detection
 
@@ -934,7 +934,7 @@ Round 7 是本项目的**分水岭**：此前 31 处 LLM 调用点从未真跑�
 ## 9.4 AI 使用边界与诚实声明
 
 - **可追溯性**：本节每条经验都对应一次真实运行，证据落在 Round 7/8 各修复报告（路径见附录 B）。
-- **AI 生成代码的验证方式**：三重验证：`py_compile` 零报错、`unittest discover -s tests` 264/264、**真实 API 实跑并留存修复前后对照输出**；仅通过前两项而未实跑的改动，不写进本文档的"实测"口径。
+- **AI 生成代码的验证方式**：三重验证：`py_compile` 零报错、`unittest discover -s tests` 293/293、**真实 API 实跑并留存修复前后对照输出**；仅通过前两项而未实跑的改动，不写进本文档的"实测"口径。
 - **AI 未参与**：真实 API Key 的获取与管理、演示视频录制、`资料/团队信息.md` 署名内容。
 - **尚未做到**：AI 目前主要覆盖"修复已知缺陷"与"撰写文档"，**不足以独立判断哪些功能该做**（如演示语料扩到多少篇、扩哪些演进线才最能对应赛题），优先级决策仍由人工承担。
 
@@ -944,7 +944,7 @@ Round 7 是本项目的**分水岭**：此前 31 处 LLM 调用点从未真跑�
 
 | 命令 | 预期输出（本机实测） |
 |---|---|
-| `python scripts/verify_official.py` | 去重胜负样本：BERT 不误命中已有 v7（`dup_sim@scripts/verify_official.py:59`） |
+| `python scripts/verify_official.py` | 去重胜负样本：BERT 不误命中已有 v7（`dup_sim@scripts/verify_official.py:50`） |
 | `python scripts/resnap.py` | 重拍 `资料/截图/` 界面截图（需 playwright + chromium） |
 | `python scripts/watch_daemon.py 30` | arXiv 增量追踪守护进程（可选） |
 
@@ -1012,7 +1012,7 @@ Round 7 是本项目的**分水岭**：此前 31 处 LLM 调用点从未真跑�
 ```bash
 PY=C:/Users/Administrator/anaconda3/envs/ai_research/python.exe
 $PY -m compileall -q core services tools ui app.py config.py   # ① 字节码
-$PY -m unittest discover -s tests                                 # ② 期望 264 OK
+$PY -m unittest discover -s tests                                 # ② 期望 293 OK
 $PY scripts/_smoke_ui.py                                          # ③ 9 页面 0 异常
 $PY scripts/_smoke_read.py                                        # ④ 阅读页专项（勿与③并行）
 $PY scripts/_check_doc_refs.py                                    # ⑤ 引用校验 0 疑似

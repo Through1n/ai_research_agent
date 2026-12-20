@@ -132,8 +132,9 @@ class OfflineDedupTriggerTest(unittest.TestCase):
         self.assertIsNone(dup_name)
 
 
-if __name__ == "__main__":
-    unittest.main()
+class CaptionAssociationTest(unittest.TestCase):
+    """插图与图注的就近关联：保证这些用例会被 unittest discovery 收集。"""
+
     def test_near_caption_associated(self):
         image = [(100, 100, 200, 300)]  # 图：y 100~300
         captions = [{"bbox": (100, 305, 300, 320), "text": "Figure 1: example"}]

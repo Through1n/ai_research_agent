@@ -27,7 +27,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ui import page_library
+from ui import page_library, page_writing
 
 
 class _FakeLLM:
@@ -208,6 +208,47 @@ class ConsumeRefTest(unittest.TestCase):
         flashes = self._consume({"state": "error", "name": "参考文献结构化：a.pdf",
                                  "error": "PDF 损坏"})
         self.assertEqual(flashes[0][0], "error")
+
+
+class OutlineConsumeCacheTest(unittest.TestCase):
+    """论文框架交付：失败或中断结果不得进入成功缓存。"""
+
+    def _consume(self, res):
+        class _State(dict):
+            __getattr__ = dict.get
+            __setattr__ = dict.__setitem__
+
+        flashes = []
+        fake_st = types.SimpleNamespace(session_state=_State(outline_cache={}))
+        orig_st, orig_flash = page_writing.st, page_writing.set_flash
+        page_writing.st = fake_st
+        page_writing.set_flash = lambda level, msg: flashes.append((level, msg))
+        try:
+            page_writing._consume_outline(page_writing._K_OUTLINE, {
+                "state": "done",
+                "result": {"res": res, "idea": "idea", "preferred": None, "strict": False},
+            })
+        finally:
+            page_writing.st, page_writing.set_flash = orig_st, orig_flash
+        return flashes, fake_st.session_state
+
+    def test_empty_and_partial_results_are_not_cached(self):
+        cases = [
+            {"text": "大模型未返回内容", "body": "", "llm_error": True},
+            {"text": "部分正文", "body": "部分正文", "llm_error": True, "partial": True},
+        ]
+        for res in cases:
+            with self.subTest(partial=bool(res.get("partial"))):
+                flashes, state = self._consume(res)
+                self.assertEqual(state["outline_cache"], {})
+                self.assertEqual(flashes[-1][0], "error")
+
+    def test_complete_result_is_cached(self):
+        res = {"text": "完整正文\n\nReferences", "body": "完整正文",
+               "llm_error": False, "partial": False}
+        flashes, state = self._consume(res)
+        self.assertEqual(len(state["outline_cache"]), 1)
+        self.assertEqual(flashes[-1][0], "success")
 
 
 class ShotCleanGateTest(unittest.TestCase):

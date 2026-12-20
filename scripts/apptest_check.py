@@ -19,12 +19,16 @@ def show(tag, at):
 
 
 def nav(at, label):
-    """按标签定位「导航菜单」radio 并切换页面。"""
+    """切换主 radio；折叠「关于」中的页面使用 button，按实际控件类型处理。"""
     for r in at.sidebar.radio:
         if any(str(o).startswith(label[:2]) for o in r.options):
             r.set_value(label).run()
             return True
-    print(f"❌ 未找到导航项 radio：{label}")
+    btn = next((b for b in at.sidebar.button if b.label == label), None)
+    if btn is not None:
+        btn.click().run()
+        return True
+    print(f"❌ 未找到导航项：{label}")
     return False
 
 

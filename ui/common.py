@@ -1258,6 +1258,13 @@ def metric_strip(items, max_cols: int = 4):
 # 本 session 已尝试 / 已成功交付的任务 id（只放 session_state，不碰后台模块）
 _SEEN_TASKS_KEY = "_task_panel_seen"
 _MINE_TASKS_KEY = "_task_panel_mine"
+_OWNED_TASKS_KEY = "_task_panel_owned"
+
+
+def _owned_task_snapshot(tasks_mod, owned_ids):
+    """只返回当前会话提交的任务，避免进程级任务表泄露跨会话内容。"""
+    owned = set(owned_ids or [])
+    return [t for t in tasks_mod.snapshot() if t.get("id") in owned]
 
 
 def _task_id_set(key):
@@ -1309,7 +1316,12 @@ def render_task_panel(tasks_mod, on_finish=None, expanded_max=3, show_recent=Tru
 
     @decorator
     def _panel():
-        snaps = tasks_mod.snapshot()
+        owned = _task_id_set(_OWNED_TASKS_KEY)
+        try:
+            owned.update(st.session_state.get(_BG_TASK_IDS_KEY) or [])
+        except Exception:
+            pass
+        snaps = _owned_task_snapshot(tasks_mod, owned)
         active = [t for t in snaps if t["state"] in ("pending", "running")]
         done = [t for t in snaps if t["state"] in ("done", "error")]
         # 「完成即整页重绘」必须与「是否展示历史卡」解耦。
@@ -1425,6 +1437,8 @@ def bg_submit(name, fn, kind="generic", goal=""):
     tid = _tasks.submit(name, fn, kind=kind, goal=goal)
     try:
         st.session_state.setdefault(_BG_TASK_IDS_KEY, []).append(tid)
+        # 待办队列会在交付后移除 tid；所有权集合保留，供侧栏展示本会话历史。
+        _task_id_set(_OWNED_TASKS_KEY).add(tid)
     except Exception:
         pass
     return tid

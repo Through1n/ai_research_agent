@@ -115,14 +115,27 @@ def parse_action(content):
 
 # ------------------------------------------------------------------ 工具执行
 def _tool_ok(result):
-    """判断工具结果是否"可用证据"：有 error 字段 / 空结果视为不满足。"""
+    """按工具契约判断结果能否作为证据，显式区分成功、失败与空结果。"""
     try:
         if result is None:
             return False
         if isinstance(result, dict):
-            if result.get("error"):
+            if (result.get("error") or result.get("ok") is False
+                    or result.get("blocked") or result.get("degraded")):
                 return False
-            body = [v for k, v in result.items() if k not in ("ok", "saved", "truncated")]
+            rc = result.get("rc")
+            if rc is not None:
+                try:
+                    if int(rc) != 0:
+                        return False
+                    # 代码执行成功但无 stdout 仍是成功；error/blocked 已在上方排除。
+                    return True
+                except (TypeError, ValueError):
+                    return False
+            if result.get("saved") is True or result.get("ok") is True:
+                return True
+            body = [v for k, v in result.items()
+                    if k not in ("ok", "saved", "truncated", "rc", "blocked", "degraded")]
             if not body or all(v in ("", [], {}, None) for v in body):
                 return False
             return True
@@ -130,7 +143,7 @@ def _tool_ok(result):
             return len(result) > 0
         return True
     except Exception:
-        return True
+        return False
 
 
 def _run_tool(reg, ctx, name, args, trace, expert, allowed, tool_call_id=""):
@@ -213,6 +226,13 @@ def _execute_task(ctx, reg, expert, allowed, schemas, messages, task, trace,
         counters["iters"] += 1
 
         msg = ctx.llm.chat(messages, temperature=0.2, tools=schemas)
+        # 降级占位是明确的调用失败，不得进入“纯推理步完成”分支。
+        # 让上层按失败步骤触发动态重规划，并在完成度审计中保留未完成告警。
+        from core.llm import is_degraded
+        if is_degraded(msg):
+            reason = str(getattr(msg, "degraded_reason", "") or "大模型调用失败")
+            trace.error(f"❌ 子任务 {task.get('id')} 的大模型调用失败：{reason[:180]}")
+            return "failed", "", [], f"大模型调用失败：{reason[:180]}", last_obs
         tool_calls = getattr(msg, "tool_calls", None)
 
         if tool_calls:
