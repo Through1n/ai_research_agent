@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-sp-mode="scroll">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5.2.5/chinese-simplified-700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5.2.5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.2.5/chinese-simplified-400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.2.5/chinese-simplified-500.css">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="alternate icon" href="logo.png">
+<title>MoreHand 项目介绍文档</title>
+<style>
+/* MoreHand 项目介绍文档 — 浅色学术报告主题
+   强调色 = MoreHand 品牌蓝 #1f5fae（与 ui/design.py 一致）
+   字体：Noto Serif SC（标题）+ Plus Jakarta Sans（拉丁标题/数字）+ Noto Sans SC（正文回退系统） */
+:root {
+  --primary: #1f5fae;
+  --primary-hover: #174a8c;
+  --primary-soft: rgba(31, 95, 174, 0.08);
+  --primary-glow: rgba(31, 95, 174, 0.14);
+  --accent2: #2a7fd4;
+  --bg: #ffffff;
+  --bg-elevated: #f6f7f9;
+  --surface: #ffffff;
+  --surface-hover: #f9fafb;
+  --border: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.15);
+  --text: rgba(0, 0, 0, 0.92);
+  --text-secondary: rgba(0, 0, 0, 0.55);
+  --text-tertiary: rgba(0, 0, 0, 0.38);
+  --success: #059669;
+  --warning: #d97706;
+  --error: #dc2626;
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --font-display: "Noto Serif SC", "Plus Jakarta Sans", "Songti SC", serif;
+  --font-latin: "Plus Jakarta Sans", "Noto Serif SC", sans-serif;
+  --font-body: "Noto Sans SC", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "Geist Mono", SFMono-Regular, Consolas, monospace;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05);
+  --shadow-hover: 0 2px 4px rgba(15, 23, 42, 0.06), 0 12px 32px rgba(31, 95, 174, 0.10);
+}
+* { box-sizing: border-box; }
+img { max-width: 100%; height: auto; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse 90% 42% at 50% -10%, rgba(31, 95, 174, 0.07), transparent 60%),
+    radial-gradient(ellipse 55% 40% at 100% 12%, rgba(42, 127, 212, 0.05), transparent 55%),
+    var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15.5px;
+  line-height: 1.75;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 28px 96px; }
+
+/* ---------- Hero ---------- */
+.hero {
+  padding: 88px 24px 48px;
+  text-align: center;
+  position: relative;
+}
+.brand-badge { display:block; margin:0 auto 18px; width:72px; height:72px; border-radius:18px; box-shadow: var(--shadow-card); }
+.hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-latin);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid rgba(31, 95, 174, 0.18);
+  border-radius: 9999px;
+  padding: 6px 14px;
+  margin-bottom: 20px;
+}
+.hero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 5.2vw, 52px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+  margin: 0 0 16px;
+  color: var(--text);
+  background: linear-gradient(120deg, #12233d 0%, var(--primary) 55%, var(--accent2) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.hero-tagline {
+  font-family: var(--font-display);
+  font-size: clamp(16px, 2.4vw, 21px);
+  font-weight: 600;
+  color: var(--primary);
+  letter-spacing: 0.14em;
+  margin: 0 0 18px;
+}
+.hero-summary {
+  max-width: 720px;
+  margin: 0 auto;
+  font-size: 16px;
+  line-height: 1.85;
+  color: var(--text-secondary);
+}
+.hero-meta {
+  margin-top: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  font-size: 12.5px;
+}
+.hero-meta span {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  color: var(--text-secondary);
+  background: var(--surface);
+}
+.hero-meta a { color: var(--primary); text-decoration: none; font-weight: 500; }
+
+/* ---------- KPI strip ---------- */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin: 40px 0 8px;
+}
+@media (max-width: 820px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .kpi-strip { grid-template-columns: 1fr; } .hero-meta { flex-direction: column; align-items: center; } }
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px 14px;
+  text-align: center;
+  box-shadow: var(--shadow-card);
+}
+.kpi .num {
+  font-family: var(--font-latin);
+  font-variant-numeric: tabular-nums;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--primary);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.kpi .lbl {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+/* ---------- Section cards ---------- */
+.block-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 36px 40px;
+  margin: 28px 0;
+  box-shadow: var(--shadow-card);
+  position: relative;
+  overflow: hidden;
+}
+.block-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--primary), var(--accent2));
+}
+.block-card h1 {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  margin: 0 0 6px;
+  color: var(--text);
+}
+.block-card h1 .sec-no {
+  display: inline-block;
+  font-family: var(--font-latin);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: var(--radius-sm);
+  padding: 3px 10px;
+  margin-right: 10px;
+  vertical-align: 3px;
+  letter-spacing: 0.06em;
+}
+.block-card h2 {
+  font-family: var(--font-display);
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 30px 0 10px;
+  color: var(--text);
+  padding-left: 12px;
+  border-left: 3px solid var(--primary);
+}
+.block-card h3 {
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  font-weight: 600;
+  margin: 22px 0 8px;
+  color: var(--text);
+}
+.block-card p { margin: 10px 0; color: var(--text); }
+.block-card > p:first-of-type { margin-top: 12px; }
+.block-card ul, .block-card ol { padding-left: 22px; margin: 10px 0; }
+.block-card li { margin: 6px 0; }
+.block-card strong { color: var(--text); font-weight: 650; }
+.block-card em { color: var(--primary); font-style: normal; font-weight: 550; }
+a { color: var(--primary); text-decoration: none; border-bottom: 1px solid var(--primary-glow); transition: border-color .15s; }
+a:hover { border-bottom-color: var(--primary); }
+
+/* ---------- Tables ---------- */
+.table-wrap {
+  overflow-x: auto;
+  margin: 18px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+thead th {
+  background: linear-gradient(180deg, rgba(31, 95, 174, 0.10), rgba(31, 95, 174, 0.05));
+  color: var(--text);
+  font-weight: 650;
+  text-align: left;
+  padding: 12px 14px;
+  border-bottom: 2px solid rgba(31, 95, 174, 0.25);
+  white-space: nowrap;
+}
+tbody td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  vertical-align: top;
+}
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:nth-child(even) { background: var(--bg-elevated); }
+tbody tr:hover { background: var(--primary-soft); }
+
+/* ---------- Code ---------- */
+code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+}
+pre {
+  background: #0f1b2d;
+  color: #d7e3f4;
+  border: 1px solid rgba(31, 95, 174, 0.35);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.65;
+}
+pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+
+/* ---------- Figures (screenshots) ---------- */
+.block-card figure, .block-card .fig {
+  margin: 22px 0 8px;
+  padding: 0;
+}
+.block-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  background: var(--bg-elevated);
+}
+.block-card figcaption, .block-card .fig-cap {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.65;
+  padding: 0 4px;
+}
+.fig-cap strong, figcaption strong { color: var(--primary); font-weight: 650; }
+
+/* ---------- Footer note ---------- */
+.foot-note {
+  margin: 48px 8px 0;
+  padding: 18px 22px;
+  border-left: 3px solid var(--primary);
+  background: var(--primary-soft);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* ---------- Motion (restrained) ---------- */
+.reveal { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .reveal { animation: rise .5s ease both; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+  .block-card { transition: box-shadow .25s ease, transform .25s ease; }
+  .block-card:hover { box-shadow: var(--shadow-hover); }
+}
+
+/* mermaid 兜底 */
+.mermaid {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  margin: 16px 0;
+  text-align: center;
+  overflow-x: auto;
+}
+.mermaid svg { max-width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<header class="hero">
+  <h1>MoreHand 项目介绍文档</h1>
+  <p class="hero-summary"><strong>意图驱动 · 抗幻觉 · 全流程科研助手 Agent</strong></p>
+</header>
+<main class="wrap">
+<section class="reveal block-card">
+<p><strong>意图驱动 · 抗幻觉 · 全流程科研助手 Agent</strong></p>
+<p>AI for Science · 科研助手方向 · 全国高校 AI 大模型挑战赛 AI4S 赛道参赛作品</p>
+<p>文档版本 v1.1 · 2026-12-25 · 代码仓库 https://github.com/Through1n/ai_research_agent · 在线演示 https://ai4s-research-agent.app.workbuddy.host/?sharecode=ONLHZKANW7</p>
+</section>
+<section class="reveal block-card">
+<h2>执行摘要</h2>
+<p>MoreHand 把「文献解析 → 抗幻觉问答 → 版式阅读 → 检索追踪 → 引用图谱 → 学术写作」串成闭环。与通用 RAG 的差别有两条：一是先保住版式再谈检索，双栏论文先按栏切分再入库；二是把「答错能不能被抓出来」做成代码判定——拒答闸门、角标约束、逐句引用校验、References 白名单四道防线跨生成前中后，全部可在真实大模型下复跑验证。</p>
+<p><strong>关键指标（均来自脚本实跑，可一键复跑）</strong></p>
+<div class="table-wrap"><table><thead><tr><th>指标</th><th>实测值</th></tr></thead><tbody><tr><td>单元测试</td><td>293 项全部通过</td></tr><tr><td>技术文档代码引用</td><td>237 条 · 0 疑似错误</td></tr><tr><td>双栏识别</td><td>真双栏正文页 10/10</td></tr><tr><td>扫描件 OCR</td><td>词级准确率 93.9% · 召回 98.5%</td></tr><tr><td>演示语料图谱</td><td>22 篇文献 · 21 逻辑节点 · 58 条真实引用边</td></tr></tbody></table></div>
+<p>本文所有数字均来自脚本实跑，并附有复跑命令；代码里找不到的功能、没有实测支撑的数字，一律没有写进来。</p>
+</section>
+<section class="reveal block-card">
+<h2>一、项目详情及使用方式</h2>
+<h3>（一）项目是什么</h3>
+<p>MoreHand 是一个把「文献解析 → 抗幻觉问答 → 版式阅读 → 检索追踪 → 引用图谱 → 学术写作」串成闭环的<strong>科研助手 Agent</strong>。</p>
+<p>它不是「通用大模型套一层学术皮肤」。真正的差别在两处：</p>
+<p><strong>第一，它先保住版式，再谈检索。</strong> 通用 RAG 直接按 PDF 文本流切块，双栏论文的左右栏会被搅在一起，检索到的片段本身就是错的。MoreHand 先做版面感知解析（双栏几何判定、扫描件识别、插图与图注关联、标题树、表格与公式抽取），再切块入库。</p>
+<p><strong>第二，它把「答错能不能被抓出来」做成代码判定。</strong> 竞品比「答得好不好」，MoreHand 比「答错了能不能被抓出来」：拒答闸门、角标约束、逐句引用校验、References 白名单，四道防线跨生成前中后。</p>
+<h3>（二）面向的用户与要解决的痛点</h3>
+<p>科研工作者每天的真实卡点集中在「检索不可信、版面会串读、流程被切碎、图表会丢失、参考文献不可信」五处。</p>
+<div class="table-wrap"><table><thead><tr><th>痛点</th><th>通用工具为什么解决不了</th><th>MoreHand 的做法</th></tr></thead><tbody><tr><td>检索与引用幻觉</td><td>模型凭记忆答题，页码、年份、整条参考文献都可能被编造</td><td>每条结论强制带可点击的原文页码锚点；检索不到可靠依据时拒答而不是编造</td></tr><tr><td>版面感知缺失</td><td>学术 PDF 超半数是双栏，naive 提取左右栏交叉串读</td><td>4 条必要条件同时成立才判双栏；先按栏切分再入库</td></tr><tr><td>科研流程割裂</td><td>读文献、管文献、画图、写稿分散在多个工具</td><td>一个意图入口统一编排六大模块，每一步都可溯源</td></tr><tr><td>图表丢失</td><td>PDF 里的图表被当纯文本抽出来，图注与图分离</td><td>插图与图注按水平重叠关联，多模态模型解读图表内容</td></tr><tr><td>写作参考文献不可信</td><td>让模型写参考文献等于让模型编文献</td><td>References 由系统从 PDF 真实抽取后确定性拼接，模型没有机会碰</td></tr></tbody></table></div>
+<h3>（三）产品形态：九页交互 + 一个智能体内核</h3>
+<p>界面共 9 个交互页面，每个页面对应一个真实科研动作：</p>
+<div class="table-wrap"><table><thead><tr><th>页面</th><th>解决的问题</th><th>关键能力</th></tr></thead><tbody><tr><td>智能总助手</td><td>我想做 X</td><td>意图识别 → 任务规划 → 专家路由 → 工具调用闭环 → Trace 可视化</td></tr><tr><td>文献库管理</td><td>文献入库与组织</td><td>细粒度解析、内容级语义去重、版本差异</td></tr><tr><td>跨文献问答与溯源</td><td>论文里到底怎么说的</td><td>混合检索 + 逐句引用校验 + 页码级溯源锚点 + 拒答闸门</td></tr><tr><td>版式阅读与智能翻译</td><td>照原文读懂</td><td>双栏原生渲染不串栏、中英对照同步滚动、划词翻译</td></tr><tr><td>论文检索与追踪</td><td>找什么、追什么</td><td>arXiv/PubMed 多源检索、增量追踪、引用含金量标注</td></tr><tr><td>引用图谱与综述</td><td>这批文献什么关系</td><td>PageRank/社区发现/frontier 五维打分、图谱驱动综述</td></tr><tr><td>写作辅助与可视化</td><td>写成能交的稿子</td><td>无幻觉 References、CSV 自动出图、数值事实注入 Caption</td></tr><tr><td>模型接入与账号</td><td>能不能用我自己的 Key</td><td>5 家平台 OpenAI 兼容热切换、连通性测试</td></tr><tr><td>关于本系统</td><td>这项目到底怎么做的</td><td>架构说明、创新点、离线降级矩阵</td></tr></tbody></table></div>
+<p>底层是自研 Agent 内核（core/）：规划（planner）、多专家路由（router，6 专家白名单）、函数调用闭环（agent，22 个 Function Schema 全部接入白名单）、三层护栏（guardrails）、记忆（memory）、沙箱（sandbox）与全链路 Trace。</p>
+<h3>（四）使用方式：四条上手路径</h3>
+<div class="table-wrap"><table><thead><tr><th>路径</th><th>适用人群</th><th>步骤</th><th>耗时</th></tr></thead><tbody><tr><td>① 在线直接体验</td><td>评审、评委</td><td>打开在线演示地址 → 侧栏「一键加载演示数据（22 篇）」→ 进「跨文献问答与溯源」提问</td><td>3 分钟，无需注册、无需 Key</td></tr><tr><td>② 本地一键起</td><td>想看代码的评审</td><td>git clone → 双击 start.bat（Windows）或 bash start.sh → 浏览器自动打开</td><td>5 分钟内</td></tr><tr><td>③ Docker 部署</td><td>部署验证</td><td>docker compose up -d → 期望 Up (healthy)</td><td>3 分钟</td></tr><tr><td>④ 桌面版</td><td>无开发环境的评委</td><td>双击 Windows 免安装 exe，pywebview + WebView2 原生窗口</td><td>1 分钟</td></tr></tbody></table></div>
+<p><strong>最短验证路径</strong>（不装任何东西、不要 API Key）：打开在线演示 → 点侧栏「一键加载演示数据（22 篇）」→ 进「跨文献问答与溯源」，问「训练用了什么 GPU？数量和型号？」——答案会带可点击的来源角标，点角标即可跳到原文页码与段落。若问库外问题（例如「作者是否获得诺贝尔奖」），系统会诚实拒答而不是编造。</p>
+<h3>（五）一次完整的使用流程</h3>
+<ol><li><strong>传文献</strong>：上传 PDF（单篇或批量）。自动完成细粒度解析：标题树、表格文本化、插图与图注关联、公式还原、References 抽取；扫描件自动识别并走 OCR。</li><li><strong>问</strong>：中文提问自动做查询扩展，Dense + Sparse 混合检索、RRF 融合，拒答闸门判定是否值得调用模型。</li><li><strong>溯源</strong>：答案里每条事实带【n】角标，点角标出溯源卡，可跳到阅读页的原文页码与段落。</li><li><strong>读</strong>：双栏论文按原版式渲染不串栏；中英对照同步滚动，划词即译。</li><li><strong>追与图</strong>：主题增量追踪；基于真实引用边建图，输出社区结构、基石论文与 frontier，生成综述与 Future Work。</li><li><strong>写</strong>：生成提纲与正文，References 确定性拼接，CSV 自动出图，数值事实注入 Caption。</li></ol>
+<h3>（六）部署与运行方式</h3>
+<p>六种运行方式共用同一套业务代码：本地开发（streamlit run app.py）、Windows 一键（start.bat）、macOS/Linux 一键（start.sh）、Docker（docker compose up -d）、桌面版（启动桌面版.vbs 或打包 exe）、在线（Streamlit 托管，密钥走 Secrets）。5 家模型平台走同一套 OpenAI 兼容协议，切换不改业务代码。</p>
+<h3>（七）已知边界（先说在前面）</h3>
+<p>诚实声明比被问出来更好：</p>
+<ul><li>纯中文句的引用一致性校验存在盲区（锚点只取英文词与数字，锚点少于 2 个时跳过判定）。</li><li>并发写库无文件锁，短时间并发上传有丢块风险。</li><li>扫描件 OCR 依赖带视觉能力的平台；无视觉能力时扫描件拒收入库，而非静默丢弃。</li><li>中文向量检索偏弱，整篇相似度判定靠分段指纹兜底。</li><li>沙箱为软隔离，非操作系统级强隔离。</li></ul>
+</section>
+<section class="reveal block-card">
+<h2>二、项目亮点</h2>
+<h3>（一）抗幻觉四道防线：把「答错能不能被抓出来」做成代码判定</h3>
+<div class="table-wrap"><table><thead><tr><th>防线</th><th>机制</th><th>实测结果</th></tr></thead><tbody><tr><td>生成前 · 拒答闸门</td><td>最高相关度低于阈值直接拒答，一次模型调用都不发</td><td>无关问题最高相关度 0.1820，0 次 LLM 调用</td></tr><tr><td>生成时 · 角标约束</td><td>系统提示强制每条事实带来源角标</td><td>三问全命中真值（Adam β1/β2、8×P100、BLEU 分数），溯源 6/6 带页码</td></tr><tr><td>生成后 · 逐句校验</td><td>逐句算锚点覆盖率，低于阈值判可疑并触发重生成</td><td>真实句覆盖率 84.5% 通过；编造句覆盖率 10% 被标记</td></tr><tr><td>收尾 · 确定性拼接</td><td>参考文献由系统从 PDF References 段真实抽取后拼出</td><td>40 条参考文献逐字一致 40/40、占位串 0 处</td></tr></tbody></table></div>
+<p><strong>为什么这是关键差异</strong>：多数系统只能展示「答得好」；MoreHand 能展示「答错会被当场抓住」。前者是宣传语，后者是可复跑的代码判定。</p>
+<h3>（二）先保住版式，再谈检索</h3>
+<p>双栏几何判定要求 4 条必要条件同时成立，任一不满足就保守回退单栏。实测：单栏语料 1111 页误判率降至 0%，真双栏 BERT 正文页 10/10 正确识别。541 页官方教材（22MB）→ 537 页提取 / 1305 个文本块 / 25.32s / 0 失败页。扫描件走视觉模型 OCR，词级准确率 93.9% / 召回 98.5%。内容级语义去重不依赖文件名：同篇论文 v1↔v7 相似度 0.963，完全改名后仍命中。</p>
+<h3>（三）意图驱动的 Agent 内核，不是聊天框</h3>
+<p>22 个 Function Schema 全部接入 6 专家路由白名单，无孤岛工具。一次自然语言指令 → 规划 → 路由 → 多轮工具调用 → 结果，每一步都写进 Trace，可逐跳复盘。沙箱内执行（AST 白名单 + 资源限额），提示注入检测与密钥脱敏在同一条链路上。</p>
+<h3>（四）引用图谱挖掘与图谱驱动的综述</h3>
+<p>用<strong>真实引用边</strong>建图（networkx 真实计算，不是模型编）：PageRank、介数中心性、社区发现、frontier 五维打分。演示语料 22 篇（Transformer→BERT→GPT 演进线）建出 <strong>21 个逻辑节点、58 条真实引用边</strong>，已覆盖赛题「20 篇批量文献」规模要求。图谱驱动综述含真实年份，Future Work 做可达性过滤。</p>
+<h3>（五）真实外部数据源与统一降级矩阵</h3>
+<p>被引数、DOI、期刊信息取自 OpenAlex / Semantic Scholar / Crossref / GitHub 等真实源；取不到时明说「未确认」，不猜测、不给好看的错值。降级矩阵覆盖 LLM 不可用、外网中断、视觉能力缺失三类故障，失败时显式标注「以下内容不是模型生成」，不静默失败。</p>
+<h3>（六）可复现、可审计：每个数字都有复跑命令</h3>
+<div class="table-wrap"><table><thead><tr><th>事实</th><th>实测值</th><th>复跑命令</th></tr></thead><tbody><tr><td>单元测试</td><td>293 项全部通过</td><td>python -m unittest discover -s tests</td></tr><tr><td>UI 冒烟</td><td>9 个页面 + 9 项故障注入，0 未捕获异常</td><td>python scripts/_smoke_ui.py</td></tr><tr><td>阅读页专项</td><td>62/62 通过</td><td>python scripts/_smoke_read.py</td></tr><tr><td>技术文档代码引用</td><td>237 条 · 0 疑似 · 0 无法判定</td><td>python scripts/_check_doc_refs.py</td></tr><tr><td>演示图谱规模</td><td>21 节点 / 58 条真实引用边</td><td>一键加载演示数据后进图谱页构建</td></tr></tbody></table></div>
+</section>
+<section class="reveal block-card">
+<h2>三、AI 测试技术落地使用情况概述</h2>
+<p>测试分三层：单元测试层保证函数级正确，界面与交互层保证「看起来正常」也真的正确，真实大模型端到端层保证整条链路在真实模型下成立。</p>
+<h3>（一）三层测试体系</h3>
+<div class="table-wrap"><table><thead><tr><th>层级</th><th>规模</th><th>结果</th><th>复跑命令</th></tr></thead><tbody><tr><td>单元测试层</td><td>293 个用例，覆盖 core/services/tools/ui</td><td>全部通过</td><td>python -m unittest discover -s tests</td></tr><tr><td>界面与交互层</td><td>9 个页面渲染 + 9 项故障注入 + 交互用例（52 条断言）</td><td>0 未捕获异常</td><td>python scripts/_smoke_ui.py、_apptest_ui_interact.py</td></tr><tr><td>真实大模型端到端层</td><td>21 项链路级验收，需真实 Key 与外网</td><td>21/21 通过</td><td>python scripts/_verify_live_api.py</td></tr></tbody></table></div>
+<p><strong>关键取舍</strong>：只做「渲染没报错」的冒烟是不够的——界面看起来正常不等于交互正确。交互层用 AppTest 模拟真实点击，并对每条断言做反向对照（故意注入缺陷，验证门禁能翻红）。「跳过/未找到」一律当缺陷处理，因为 skip 比 FAIL 更危险。</p>
+<h3>（二）真实大模型下的细粒度问答实测</h3>
+<p>对论文原文提问，答案与真值逐项核对：Adam 的 β1/β2 = 0.9/0.98（命中）、8×P100（命中）、BLEU 28.4/41.8（命中）、溯源 6/6 带页码。</p>
+<h3>（三）抗幻觉能力的实测证据</h3>
+<div class="table-wrap"><table><thead><tr><th>测试</th><th>方法</th><th>结果</th></tr></thead><tbody><tr><td>拒答闸门</td><td>问库内毫无依据的问题</td><td>诚实拒答，0 次 LLM 调用</td></tr><tr><td>逐句引用校验</td><td>真实句 vs 编造句分别过覆盖率判定</td><td>84.5% 通过 vs 10% 被标记</td></tr><tr><td>References 白名单</td><td>与 PDF References 段逐字比对</td><td>40/40 逐字一致，占位串 0 处</td></tr><tr><td>越界角标</td><td>引用不存在于白名单的文献</td><td>越界项被剔除</td></tr><tr><td>图谱综述真实性</td><td>检查综述是否含真实年份</td><td>含 2017/2018，未退化为套话</td></tr></tbody></table></div>
+<h3>（四）版式感知与多模态的实测证据</h3>
+<p>双栏判定 10/10；长文档 541 页 → 537 页提取 / 0 失败页；扫描件 OCR 词级准确率 93.9%、召回 98.5%；引用与参考文献双向跳转 36/36 锚点可用、死链 0；同篇改名语义去重相似度 1.000。</p>
+<h3>（五）赛题五大能力落地对照</h3>
+<div class="table-wrap"><table><thead><tr><th>能力大类</th><th>落地形态</th><th>可核验的证据</th></tr></thead><tbody><tr><td>① 多模态与细粒度文档感知</td><td>双栏按栏切分、扫描件 OCR、插图图注关联、标题树、长文档分批、语义去重</td><td>1111 页 0% 误判、10/10 双栏、93.9%/98.5% OCR</td></tr><tr><td>② 抗幻觉 RAG</td><td>混合检索、拒答闸门、逐句校验、References 白名单、出处锚点</td><td>0 次 LLM 拒答、84.5% vs 10%、40/40 一致、6/6 页码</td></tr><tr><td>③ 自主工具调用</td><td>22 个工具 Schema、6 专家路由、ReAct 闭环、AST 沙箱、Trace</td><td>22 工具全部接入白名单、无孤岛</td></tr><tr><td>④ 图谱挖掘</td><td>真实引用建图、PageRank/社区发现/frontier 五维、图谱驱动综述</td><td>21 节点 / 58 真实引用边、综述含真实年份</td></tr><tr><td>⑤ 学术 Copilot</td><td>无幻觉 References、拓扑图、CSV 自动出图 + 数值注入 Caption</td><td>40/40 白名单一致、占位符 0 处</td></tr></tbody></table></div>
+</section>
+<section class="reveal block-card">
+<h2>四、项目涉及的关键技术</h2>
+<h3>（一）技术全景</h3>
+<div class="table-wrap"><table><thead><tr><th>技术领域</th><th>采用方案</th><th>代码落点</th></tr></thead><tbody><tr><td>文档解析</td><td>PyMuPDF + 版式几何判定 + 扫描件视觉 OCR</td><td>services/parsing.py</td></tr><tr><td>向量检索</td><td>ChromaDB + ONNX MiniLM-L6-v2 + BM25Plus + RRF 融合</td><td>services/rag.py</td></tr><tr><td>生成与防幻觉</td><td>拒答闸门 + 逐句引用校验 + 修复环 + 确定性 References</td><td>core/guardrails.py、services/writing.py</td></tr><tr><td>智能体</td><td>Function Calling（22 Schema）+ 6 专家路由 + 规划/记忆/沙箱/Trace</td><td>core/agent.py、core/router.py</td></tr><tr><td>图谱</td><td>networkx（PageRank/介数/特征向量）+ 社区发现 + frontier 五维</td><td>services/graph.py</td></tr><tr><td>前端</td><td>Streamlit + 自研设计令牌层（强调色 #1f5fae）</td><td>ui/design.py</td></tr><tr><td>桌面端</td><td>pywebview + WebView2 + 业务代码热更新</td><td>desktop/</td></tr><tr><td>工程化</td><td>Docker 一键部署、5 家平台 OpenAI 兼容抽象、后台任务线程池</td><td>core/providers.py、services/tasks.py</td></tr></tbody></table></div>
+<h3>（二）检索增强：混合检索与 RRF 融合</h3>
+<p>查询扩展（中文问 → 英文检索词）→ 双路召回（Dense + Sparse BM25Plus）→ RRF 融合 → 来源截断（防大书淹没检索）→ 版本仲裁去重 → 收敛到 6 条 → 段落级坐标标注。强命中时跳过扩展，LLM 重排失败时静默回退到融合序。</p>
+<h3>（三）防幻觉：四道防线的工程实现</h3>
+<p>拒答闸门设在生成之前；逐句引用校验按锚点覆盖率判定并触发一次重生成（防死循环）；References 白名单做越界与条目实质匹配双重校验；提示注入检测与密钥脱敏在同一条护栏链上。</p>
+<h3>（四）智能体内核与工具注册</h3>
+<p>22 个工具按能力域注册到 6 位专家的白名单上，每个工具都有入参 schema 与用途描述。执行在 AST 白名单沙箱内，每次工具调用都进 Trace。</p>
+<h3>（五）引用图谱挖掘</h3>
+<p>真实引用边 → networkx 计算中心性指标 → 按「被引 + PageRank」取基石论文 → 社区发现 → frontier 五维打分 → 图谱驱动综述与 Future Work 可达性过滤。</p>
+<h3>（六）学术 Copilot</h3>
+<p>提纲与正文分步生成可回看；TikZ / Graphviz 双通道拓扑图（缺编译器时展示源码，不假装编译成功）；CSV 自动出图 + 真实数值事实注入 Caption；中英互译四种形态（对照同步滚动、划词翻译、原位叠印）。</p>
+<h3>（七）工程与交付</h3>
+<p>可复现构建（一键脚本 / Docker / 桌面版三条路径）；可观测（逐跳 Trace + 后台任务进度，模型调用一律后台化不冻结界面）；降级不静默；技术文档 30 页、每条代码引用可一键复跑校验（237 条 / 0 疑似）。</p>
+</section>
+<section class="reveal block-card">
+<h2>五、项目相关的图片/照片</h2>
+<p>以下均为本项目<strong>真实运行界面截图</strong>（演示语料 22 篇，2026-12-25 实拍，非示意图、无后期拼图）。</p>
+<p><strong>图 1　智能总助手</strong>：意图驱动的入口。左侧为九项导航与文献库状态；主区域是自然语言指令入口，下挂工具调用 Trace，展示「一句话 → 规划 → 工具调用 → 结果」的完整闭环。</p>
+<figure><img src="images/mod1_agent.png" alt="智能总助手" loading="lazy"><figcaption>智能总助手</figcaption></figure>
+<p><strong>图 2　文献库管理</strong>：细粒度解析产物。每篇文献展示标题树、表格数、插图数、公式数、参考文献数与文本块数。</p>
+<figure><img src="images/mod2_library.png" alt="文献库管理" loading="lazy"><figcaption>文献库管理</figcaption></figure>
+<p><strong>图 3　跨文献问答与溯源</strong>：角标与拒答。图为一次真实拒答——库外问题系统诚实回答「未在文献库中找到可靠依据，为避免幻觉我宁可不作答」，不编造答案。</p>
+<figure><img src="images/mod3_qa.png" alt="跨文献问答与溯源" loading="lazy"><figcaption>跨文献问答与溯源</figcaption></figure>
+<p><strong>图 4　版式阅读与智能翻译</strong>：双栏不串栏。BERT 论文正文第 3 页双栏几何判定结果（绿条：左 13 块 / 右 15 块，中缝 293–369pt），左右栏严格分开渲染。</p>
+<figure><img src="images/mod4_reading.jpg" alt="版式阅读与智能翻译" loading="lazy"><figcaption>版式阅读与智能翻译</figcaption></figure>
+<p><strong>图 5　论文检索与追踪</strong>：arXiv / PubMed 多源检索、订阅推荐与引用含金量分析。</p>
+<figure><img src="images/mod5_search.png" alt="论文检索与追踪" loading="lazy"><figcaption>论文检索与追踪</figcaption></figure>
+<p><strong>图 6　引用图谱与综述</strong>：真实引用边建图。演示语料 22 篇建出 <strong>21 个逻辑节点、58 条真实引用关系</strong>（绿色构建完成横幅），含基石论文、核心节点与边缘衍生三级结构。</p>
+<figure><img src="images/mod6_graph.png" alt="引用图谱与综述" loading="lazy"><figcaption>引用图谱与综述</figcaption></figure>
+<p><strong>图 7　写作辅助与可视化</strong>：论文框架生成（References 为确定性拼接、白名单校验）、架构拓扑图、CSV 自动出图与中英互译。</p>
+<figure><img src="images/mod7_writing.png" alt="写作辅助与可视化" loading="lazy"><figcaption>写作辅助与可视化</figcaption></figure>
+</section>
+<section class="reveal block-card">
+<h2>六、项目之前是否发表过或获奖</h2>
+<p>如实说明：<strong>本作品为本次赛事的原创参赛作品，未获得任何奖项，未在学术会议或期刊发表，未申请软件著作权或专利。</strong></p>
+<ul><li><strong>获奖情况</strong>：无。本次参赛是首次公开亮相。</li><li><strong>发表情况</strong>：无。未以论文形式在学术会议或期刊发表，也未预印本公开。</li><li><strong>知识产权登记</strong>：未申请软件著作权、未申请专利。</li><li><strong>公开时间</strong>：代码仓库于 2026 年内首次公开提交（Public），git 历史自立项起连续可查，可作为原创性佐证。</li><li><strong>第三方组件许可</strong>：使用 Streamlit、ChromaDB、networkx、PyMuPDF、ONNX Runtime、pywebview 等宽松许可开源组件（Apache-2.0 / MIT / BSD），它们是工具依赖，不构成本作品的原创内容。原创部分是自研的 Agent 内核、版式解析层、四道防幻觉防线、引用图谱与 Copilot 逻辑。</li><li><strong>后续声明</strong>：若本作品在后续赛事中获奖或被发表，将同步更新本节。</li></ul>
+</section>
+<section class="reveal block-card">
+<h2>七、若项目是在其他项目基础上优化</h2>
+<p>如实说明：<strong>本作品不是在任何他人已发布或已获奖的项目基础上改造而来，而是由本团队从零自研。</strong></p>
+<h3>（一）自研演进路径（可由 git 历史逐条核验）</h3>
+<div class="table-wrap"><table><thead><tr><th>阶段</th><th>目标</th><th>主要产出</th></tr></thead><tbody><tr><td>立项选题（2026 年初）</td><td>明确 AI4S 三大痛点：解析串读、LLM 幻觉、离线不可用</td><td>需求清单与竞品对比表</td></tr><tr><td>原型验证（上半年）</td><td>打通 Streamlit + 基础 RAG 链路</td><td>v1 单体原型（归档至 version_history/）</td></tr><tr><td>核心模块开发（年中）</td><td>七大模块并行开发</td><td>重构为 core/、services/、tools/、ui/ 分层</td></tr><tr><td>抗幻觉专项（下半年）</td><td>四道防线落地</td><td>guardrails/rag/writing 及配套测试</td></tr><tr><td>性能与稳定性（下半年）</td><td>长文档入库、内存治理</td><td>541 页 / 0 失败页实测</td></tr><tr><td>语料与交付（冬季）</td><td>22 篇演示语料、技术文档、演示视频、在线部署</td><td>21 节点/58 边图谱、30 页技术文档、7 分半人声演示视频</td></tr></tbody></table></div>
+<p><strong>优化的是自己的上一版，不是别人的项目</strong>：v1 单体重构为分层架构、引用校验升级为逐句覆盖率判定、拒答从 prompt 祈使句升级为生成前代码闸门、双栏从模型猜升级为 4 条几何必要条件——git 提交可逐条追溯。</p>
+<h3>（二）与通用工具的定位差异</h3>
+<div class="table-wrap"><table><thead><tr><th>工具</th><th>它的重心</th><th>MoreHand 的重心</th><th>关系</th></tr></thead><tbody><tr><td>Zotero</td><td>文献管理（管）</td><td>文献理解（懂）：语义去重、版本差异、引用链挖掘</td><td>并列工具，非改造对象</td></tr><tr><td>Elicit / Semantic Scholar</td><td>检索与综述（找得准）</td><td>检索之后能不能验真：页码锚点 + 逐句校验</td><td>并列工具，非改造对象</td></tr><tr><td>ChatGPT 等通用模型</td><td>通用知识问答</td><td>限定在「我给的文献」内作答，不确定就拒答</td><td>并列工具，非改造对象</td></tr><tr><td>draw.io / Overleaf</td><td>绘图与排版</td><td>从文献到初稿的闭环，图表数值与正文事实绑定</td><td>并列工具，非改造对象</td></tr></tbody></table></div>
+<h3>（三）若评审要求更多佐证</h3>
+<p>可提供：① 连续 git 提交历史；② version_history/ 下的 v1 原型归档；③ 每一项关键能力对应的复跑脚本与实测日志。不引用任何未经验证的「既有成果」来抬高本作品。</p>
+</section>
+<section class="reveal block-card">
+<h2>附录 · 配套材料与复跑命令</h2>
+<p><strong>随作品交付的材料</strong>（均与代码同源、可逐条核验）：技术文档 PDF（30 页 / 237 条代码引用）、演示视频（7 分 35 秒 / 1080p / 真人旁白 / 9 模块全覆盖）、预指导介绍与视频脚本、演示彩排脚本、评委 FAQ、5 分钟快速体验指南、部署操作手册、网络降级演练手册、团队信息、环境变量模板 <code>.env.example</code>。</p>
+<p><strong>评审可直接执行的复跑命令</strong>（仓库根目录）：</p>
+<pre><code>python -m unittest discover -s tests     # 期望 293 OK
+python scripts/_smoke_ui.py              # 期望 9 页 0 异常 + 9 故障注入
+python scripts/_smoke_read.py            # 期望 62/62
+python scripts/_apptest_ui_interact.py   # 期望交互断言全过
+python scripts/_check_doc_refs.py        # 期望 237 条 0 疑似 0 无法判定</code></pre>
+<p><strong>在线演示</strong>：https://ai4s-research-agent.app.workbuddy.host/?sharecode=ONLHZKANW7 （2026-12-20 发布的 22 篇语料版本）　<strong>代码仓库</strong>：https://github.com/Through1n/ai_research_agent</p>
+</section>
+<section class="reveal block-card">
+<p><em>文档版本 v1.1（2026-12-25）。写作纪律：无实测支撑的功能与数字不写入；界面文案与代码现查现用。</em></p>
+</section>
+<footer>由 WorkBuddy 资料库生成</footer>
+</main>
+<script>
+(function () {
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var els = document.querySelectorAll('.reveal');
+  if (reduce || !('IntersectionObserver' in window)) {
+    els.forEach(function (el) { el.classList.add('in'); });
+    return;
+  }
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.12 });
+  els.forEach(function (el) { io.observe(el); });
+})();
+</script>
+<script>
+(function () {
+  if (!document.querySelector('.mermaid') || window.__mermaidLoaded) return;
+  window.__mermaidLoaded = true;
+  function fallback() {
+    document.querySelectorAll('.mermaid').forEach(function (el) {
+      if (el.getAttribute('data-mermaid-done')) return;
+      var pre = document.createElement('pre'), code = document.createElement('code');
+      code.textContent = el.getAttribute('data-mermaid-src') || el.textContent;
+      pre.appendChild(code); el.replaceWith(pre);
+    });
+  }
+  window.__mermaidFallback = fallback;
+  var s = document.createElement('script');
+  s.type = 'module';
+  s.textContent =
+    'import("https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs").then(function(mod){'
+    +   'var mermaid = mod.default;'
+    +   'var cs = getComputedStyle(document.documentElement);'
+    +   'function v(n,d){return (cs.getPropertyValue(n).trim()||d);}'
+    +   'mermaid.initialize({startOnLoad:false,theme:"base",themeVariables:{'
+    +     'primaryColor:v("--panel","#1c1c1c"),primaryBorderColor:v("--accent","#8f8f8f"),'
+    +     'primaryTextColor:v("--text","#e9e9e9"),secondaryColor:v("--accent2","#8f8f8f"),'
+    +     'tertiaryColor:v("--bg","#121212"),lineColor:v("--accent2","#8f8f8f"),'
+    +     'textColor:v("--text","#e9e9e9"),mainBkg:v("--panel","#1c1c1c"),'
+    +     'nodeBorder:v("--accent","#8f8f8f"),clusterBkg:v("--bg","#121212"),'
+    +     'clusterBorder:v("--accent","#8f8f8f"),edgeLabelBackground:v("--panel","#1c1c1c"),'
+    +     'fontFamily:"-apple-system, PingFang SC, Microsoft YaHei, Segoe UI, sans-serif"}});'
+    +   'document.querySelectorAll(".mermaid").forEach(function(el){el.textContent=el.getAttribute("data-mermaid-src")||el.textContent;});'
+    +   'return mermaid.run({querySelector:".mermaid"});'
+    + '}).then(function(){'
+    +   'document.querySelectorAll(".mermaid").forEach(function(el){el.setAttribute("data-mermaid-done","1");});'
+    + '}).catch(function(){window.__mermaidFallback&&window.__mermaidFallback();});';
+  document.body.appendChild(s);
+  setTimeout(fallback, 8000);  // CDN 长时间无响应也退回代码块
+})();
+</script>
+</body>
+</html>
